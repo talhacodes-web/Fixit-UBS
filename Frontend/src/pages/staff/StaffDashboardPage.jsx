@@ -45,9 +45,11 @@ export default function StaffDashboardPage() {
         </p>
       )}
       <section className="rounded-2xl bg-[#FFF1F1] p-6 lg:p-8">
-        <p className="text-sm font-semibold text-[#C62828]">Staff dashboard</p>
+        <p className="text-sm font-semibold text-[#C62828]">Staff Member dashboard</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#1F2937]">Welcome, {currentUser.name}</h1>
-        <p className="mt-2 text-sm text-[#6B7280]">Assigned team: {currentUser.category || 'No category assigned'}</p>
+        <p className="mt-2 text-sm text-[#6B7280]">
+          Assigned team: {currentUser.teamName || currentUser.category || 'No team assigned'}
+        </p>
         <div className="mt-5 grid gap-3 sm:grid-cols-4">
           {['Pending', 'In Progress', 'Resolved'].map((status) => (
             <div key={status} className="rounded-xl border border-[#E7CFCF] bg-white/80 p-4">
@@ -112,7 +114,7 @@ export default function StaffDashboardPage() {
         <div className="flex items-center gap-3">
           <span className="grid size-10 place-items-center rounded-xl bg-[#FFF1F1] text-[#C62828]"><UserRound size={19} /></span>
           <div>
-            <h2 className="font-bold text-[#1F2937]">Staff profile</h2>
+            <h2 className="font-bold text-[#1F2937]">Staff Member profile</h2>
             <p className="text-xs text-[#6B7280]">Update your display name.</p>
           </div>
         </div>

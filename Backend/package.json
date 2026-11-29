@@ -7,6 +7,8 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "seed": "node scripts/seedInitialAccounts.js",
+    "reset-staff-password": "node scripts/resetStaffPassword.js",
+    "migrate:supervisor-index": "node scripts/migrateSupervisorIndex.js",
     "test": "node --test"
   },
   "keywords": [],

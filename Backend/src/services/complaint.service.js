@@ -1,5 +1,6 @@
 const Complaint = require('../models/complaint.model')
 const User = require('../models/user.model')
+const { getTeamForCategory } = require('../constants/complaintCategories')
 const {
   getActiveAdminIds,
   getRecipientNotificationSummary,
@@ -15,18 +16,22 @@ const complaintStatuses = Object.freeze([
 ])
 
 async function createStudentComplaint(student, input) {
-  const staff = await User.findOne({
-    role: 'Staff',
-    assignedCategories: input.category,
+  const team = getTeamForCategory(input.category)
+  if (!team) {
+    throw createHttpError(400, 'Select one of the supported complaint categories.')
+  }
+
+  const supervisor = await User.findOne({
+    role: 'Supervisor',
+    teamId: team.id,
     isActive: true,
   })
-    .sort({ _id: 1 })
-    .select('_id')
+    .select('_id name teamId')
 
-  if (!staff) {
+  if (!supervisor) {
     throw createHttpError(
       503,
-      'No active staff account is available for this complaint category.',
+      `No active Supervisor is available for the ${team.name}.`,
     )
   }
 
@@ -35,10 +40,17 @@ async function createStudentComplaint(student, input) {
     description: input.description,
     category: input.category,
     submittedBy: student._id,
-    assignedStaff: staff._id,
+    assignedSupervisor: supervisor._id,
     status: 'Pending',
     priority: 'Medium',
     location: input.location,
+    assignmentHistory: [
+      {
+        newSupervisor: supervisor._id,
+        changedBy: student._id,
+        note: `Automatically routed to the ${team.name} Supervisor.`,
+      },
+    ],
     statusHistory: [
       {
         newStatus: 'Pending',
@@ -54,9 +66,9 @@ async function createStudentComplaint(student, input) {
     const adminIds = await getActiveAdminIds()
     await insertNotificationBatch([
       {
-        recipient: staff._id,
-        title: 'New complaint assigned',
-        message: `${complaint.title} was assigned to your team.`,
+        recipient: supervisor._id,
+        title: 'New team complaint',
+        message: `${complaint.title} was routed to the ${team.name}.`,
         relatedComplaint: complaint._id,
       },
       ...adminIds.map((adminId) => ({
@@ -75,7 +87,7 @@ async function createStudentComplaint(student, input) {
     throw error
   }
 
-  await complaint.populate('assignedStaff', 'name assignedCategories')
+  await complaint.populate('assignedSupervisor', 'name email teamId')
   return complaint
 }
 
@@ -83,6 +95,9 @@ function getStudentComplaints(studentId) {
   return Complaint.find({ submittedBy: studentId })
     .sort({ createdAt: -1 })
     .populate('assignedStaff', 'name assignedCategories')
+    .populate('assignedSupervisor', 'name email teamId')
+    .populate('assignedStaffMember', 'name email role teamId')
+    .populate('resolvedBy', 'name role')
 }
 
 async function getStudentDashboard(studentId) {
@@ -95,7 +110,9 @@ async function getStudentDashboard(studentId) {
       Complaint.find({ submittedBy: studentId })
         .sort({ createdAt: -1 })
         .limit(5)
-        .populate('assignedStaff', 'name assignedCategories'),
+        .populate('assignedStaff', 'name assignedCategories')
+        .populate('assignedSupervisor', 'name email teamId')
+        .populate('assignedStaffMember', 'name email role teamId'),
       getRecipientNotificationSummary(studentId),
     ])
   const complaintsByStatus = Object.fromEntries(
@@ -120,7 +137,14 @@ function getStudentComplaint(studentId, complaintId) {
     submittedBy: studentId,
   })
     .populate('assignedStaff', 'name assignedCategories')
+    .populate('assignedSupervisor', 'name email teamId')
+    .populate('assignedStaffMember', 'name email role teamId')
+    .populate('resolvedBy', 'name role')
     .populate('statusHistory.updatedBy', 'name role')
+    .populate('assignmentHistory.previousSupervisor', 'name role teamId')
+    .populate('assignmentHistory.newSupervisor', 'name role teamId')
+    .populate('assignmentHistory.previousStaffMember', 'name role teamId')
+    .populate('assignmentHistory.newStaffMember', 'name role teamId')
 }
 
 module.exports = {

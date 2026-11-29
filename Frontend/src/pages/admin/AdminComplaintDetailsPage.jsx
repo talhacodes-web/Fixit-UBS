@@ -17,10 +17,9 @@ export default function AdminComplaintDetailsPage() {
     reassignComplaint,
     updateComplaintStatus,
   } = useAdminComplaints()
-  const { staffAccounts } = useAuth()
+  const { teamAccounts } = useAuth()
   const [complaint, setComplaint] = useState(null)
   const [selectedStaffId, setSelectedStaffId] = useState('')
-  const [allowOverride, setAllowOverride] = useState(false)
   const [loadedComplaintId, setLoadedComplaintId] = useState('')
   const [savingStatus, setSavingStatus] = useState(false)
   const [savingAssignment, setSavingAssignment] = useState(false)
@@ -33,7 +32,7 @@ export default function AdminComplaintDetailsPage() {
       .then((result) => {
         if (!active) return
         setComplaint(result)
-        setSelectedStaffId(result.assignedStaffId)
+        setSelectedStaffId(result.assignedStaffMemberId || '')
         setError('')
       })
       .catch((requestError) => {
@@ -51,11 +50,17 @@ export default function AdminComplaintDetailsPage() {
   }, [complaintId, getComplaint])
 
   const loading = loadedComplaintId !== complaintId
-  const selectedStaff = useMemo(
-    () => staffAccounts.find((staff) => staff.id === selectedStaffId),
-    [staffAccounts, selectedStaffId],
+  const teamId = complaint?.assignedSupervisorAccount?.teamId
+  const teamMembers = useMemo(
+    () =>
+      teamAccounts.filter(
+        (account) =>
+          account.role === 'Staff Member' &&
+          account.teamId === teamId &&
+          account.active,
+      ),
+    [teamAccounts, teamId],
   )
-  const categoryMatches = selectedStaff?.assignedCategories?.includes(complaint?.category)
 
   async function saveStatus(nextStatus) {
     setSavingStatus(true)
@@ -74,20 +79,12 @@ export default function AdminComplaintDetailsPage() {
 
   async function saveAssignment(event) {
     event.preventDefault()
-    if (!selectedStaff) {
-      setError('Select an active Staff account.')
-      return
-    }
-    if (!categoryMatches && !allowOverride) {
-      setError('Confirm the category override before assigning this complaint to another team.')
-      return
-    }
 
     setSavingAssignment(true)
     setError('')
     setMessage('')
     try {
-      await reassignComplaint(complaint.id, selectedStaff, !categoryMatches && allowOverride)
+      await reassignComplaint(complaint.id, selectedStaffId)
       setComplaint(await getComplaint(complaint.id))
       setMessage('Complaint assignment updated.')
     } catch (requestError) {
@@ -147,34 +144,26 @@ export default function AdminComplaintDetailsPage() {
 
         <form onSubmit={saveAssignment} className="mt-6 max-w-xl border-t border-[#E5E7EB] pt-5">
           <label className="block">
-            <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.12em] text-[#6B7280]">Assigned staff team</span>
+            <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.12em] text-[#6B7280]">Assigned Staff Member</span>
             <select
               value={selectedStaffId}
               onChange={(event) => {
                 setSelectedStaffId(event.target.value)
-                setAllowOverride(false)
                 setError('')
               }}
               className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15"
             >
-              {staffAccounts.map((staff) => (
-                <option key={staff.id} value={staff.id}>
-                  {staff.name} · {staff.category}{staff.active ? '' : ' (Inactive)'}
+              <option value="">Return to Supervisor queue</option>
+              {teamMembers.map((member) => (
+                <option key={member.id} value={member.id}>
+                  {member.name} · {member.email}
                 </option>
               ))}
             </select>
           </label>
-          {selectedStaff && !categoryMatches && (
-            <label className="mt-3 flex items-start gap-2 text-sm text-[#6B7280]">
-              <input
-                type="checkbox"
-                checked={allowOverride}
-                onChange={(event) => setAllowOverride(event.target.checked)}
-                className="mt-1 accent-[#C62828]"
-              />
-              Confirm Admin override: assign this {complaint.category} complaint to {selectedStaff.name}.
-            </label>
-          )}
+          <p className="mt-2 text-xs leading-5 text-[#6B7280]">
+            Assignments are restricted to active members of the category&apos;s team.
+          </p>
           <Button type="submit" className="mt-4" disabled={savingAssignment}>
             {savingAssignment ? 'Updating assignment…' : 'Save assignment'}
           </Button>
@@ -192,6 +181,7 @@ export default function AdminComplaintDetailsPage() {
               ['Date submitted', complaint.date],
               ['Location', complaint.location],
               ['Assigned staff', complaint.assignedStaff],
+              ['Assigned Supervisor', complaint.assignedSupervisorAccount?.name || 'Not assigned'],
             ].map(([label, value]) => (
               <div key={label} className="rounded-xl bg-[#FAFAFA] p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[#6B7280]">{label}</p>
@@ -220,7 +210,7 @@ export default function AdminComplaintDetailsPage() {
               <ul className="mt-3 space-y-3">
                 {complaint.assignmentHistory.map((entry, index) => (
                   <li key={`${entry.changedAt}-${index}`} className="text-sm text-[#4B5563]">
-                    Reassigned to {entry.newStaff?.name || 'Staff'} · {formatDateTime(entry.changedAt)}
+                    Reassigned to {entry.newStaffMember?.name || entry.newStaff?.name || entry.newSupervisor?.name || 'Supervisor queue'} · {formatDateTime(entry.changedAt)}
                     {entry.note && <p className="mt-1 text-xs text-[#6B7280]">{entry.note}</p>}
                   </li>
                 ))}

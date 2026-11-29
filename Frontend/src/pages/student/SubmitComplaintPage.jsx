@@ -9,7 +9,6 @@ import useComplaints from '../../hooks/useComplaints'
 const initialForm = {
   title: '',
   category: '',
-  assignedStaff: '',
   description: '',
   location: '',
   attachment: null,
@@ -27,12 +26,7 @@ export default function SubmitComplaintPage() {
   function updateField(field, value) {
     setForm((currentForm) => {
       if (field === 'category') {
-        return {
-          ...currentForm,
-          category: value,
-          assignedStaff:
-            complaintCategories.find((item) => item.category === value)?.assignedStaff || '',
-        }
+        return { ...currentForm, category: value }
       }
       return { ...currentForm, [field]: value }
     })
@@ -66,7 +60,7 @@ export default function SubmitComplaintPage() {
     try {
       await addComplaint(form)
       setSubmitting(false)
-      setMessage('Complaint submitted and assigned to the relevant staff team. It is now available in your complaint list.')
+      setMessage('Complaint submitted and routed to the relevant team Supervisor. It is now available in your complaint list.')
       setForm(initialForm)
     } catch (requestError) {
       setError(requestError.message)
@@ -131,20 +125,20 @@ export default function SubmitComplaintPage() {
         </div>
         <div>
           <label
-            htmlFor="complaint-assigned-staff"
+            htmlFor="complaint-assignment"
             className="mb-2 block text-sm font-semibold text-[#1F2937]"
           >
-            Assigned Staff
+            Initial assignment
           </label>
           <input
-            id="complaint-assigned-staff"
-            value={form.assignedStaff}
+            id="complaint-assignment"
+            value={form.category ? 'Assigned automatically to the category team Supervisor' : ''}
             readOnly
-            placeholder="Select a category to assign the relevant team"
+            placeholder="Select a category to route to its Supervisor"
             className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 text-sm text-[#4B5563]"
           />
           <p className="mt-1.5 text-xs text-[#6B7280]">
-            Your complaint will automatically be assigned to the relevant staff member.
+            The team Supervisor receives your complaint and assigns a Staff Member.
           </p>
         </div>
         <div>

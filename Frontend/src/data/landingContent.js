@@ -105,13 +105,13 @@ export const audiences = [
     ],
   },
   {
-    title: 'For UBS Administrators',
+    title: 'For Supervisors, Staff and Admins',
     icon: ShieldCheck,
     items: [
-      'Review complaints submitted by students.',
-      'Organize complaints by category and priority.',
-      'Update complaint statuses.',
-      'Monitor recurring departmental issues.',
+      'Supervisors review complaints routed to their team and assign members.',
+      'Staff Members manage only complaints assigned to their account.',
+      'Admins monitor all teams, accounts, assignments, and progress.',
+      'Record status updates and resolution notes in the shared workflow.',
     ],
   },
 ]

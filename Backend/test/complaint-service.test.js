@@ -6,8 +6,8 @@ const Notification = require('../src/models/notification.model')
 const User = require('../src/models/user.model')
 const { createStudentComplaint } = require('../src/services/complaint.service')
 
-test('submission assigns the active category team and notifies that staff account', async () => {
-  const staffId = new mongoose.Types.ObjectId()
+test('submission routes to the category Supervisor and notifies that account', async () => {
+  const supervisorId = new mongoose.Types.ObjectId()
   const studentId = new mongoose.Types.ObjectId()
   const adminId = new mongoose.Types.ObjectId()
   const originalFindOne = User.findOne
@@ -15,16 +15,17 @@ test('submission assigns the active category team and notifies that staff accoun
   const originalSave = Complaint.prototype.save
   const originalPopulate = Complaint.prototype.populate
   const originalInsertMany = Notification.insertMany
-  let assignedStaffQuery
+  let supervisorQuery
   let notifications
 
   User.findOne = (query) => {
-    assignedStaffQuery = query
+    supervisorQuery = query
     return {
-      sort() {
-        return this
-      },
-      select: async () => ({ _id: staffId }),
+      select: async () => ({
+        _id: supervisorId,
+        name: 'Electrical Team Supervisor',
+        teamId: 'electrical',
+      }),
     }
   }
   User.find = () => ({
@@ -53,21 +54,31 @@ test('submission assigns the active category team and notifies that staff accoun
         category: 'Electrical Problems',
         location: 'Room 14',
         assignedStaff: new mongoose.Types.ObjectId(),
+        assignedSupervisor: new mongoose.Types.ObjectId(),
         status: 'Resolved',
       },
     )
 
-    assert.deepEqual(assignedStaffQuery, {
-      role: 'Staff',
-      assignedCategories: 'Electrical Problems',
+    assert.deepEqual(supervisorQuery, {
+      role: 'Supervisor',
+      teamId: 'electrical',
       isActive: true,
     })
-    assert.equal(String(complaint.assignedStaff), String(staffId))
-    assert.equal(String(complaint.submittedBy), String(studentId))
+    assert.equal(String(complaint.assignedSupervisor), String(supervisorId))
+    assert.equal(complaint.assignedStaff, undefined)
     assert.equal(complaint.status, 'Pending')
+    assert.equal(String(complaint.submittedBy), String(studentId))
     assert.equal(complaint.priority, 'Medium')
+    assert.equal(
+      String(complaint.assignmentHistory[0].newSupervisor),
+      String(supervisorId),
+    )
+    assert.equal(
+      String(complaint.assignmentHistory[0].changedBy),
+      String(studentId),
+    )
     assert.equal(notifications.length, 2)
-    assert.equal(String(notifications[0].recipient), String(staffId))
+    assert.equal(String(notifications[0].recipient), String(supervisorId))
     assert.equal(String(notifications[0].relatedComplaint), String(complaint._id))
     assert.equal(String(notifications[1].recipient), String(adminId))
   } finally {
@@ -79,12 +90,9 @@ test('submission assigns the active category team and notifies that staff accoun
   }
 })
 
-test('submission fails explicitly when no active team account matches the category', async () => {
+test('submission fails explicitly when no active team Supervisor exists', async () => {
   const originalFindOne = User.findOne
   User.findOne = () => ({
-    sort() {
-      return this
-    },
     select: async () => null,
   })
 
@@ -106,8 +114,8 @@ test('submission fails explicitly when no active team account matches the catego
   }
 })
 
-test('submission removes the complaint if assigned-staff notification creation fails', async () => {
-  const staffId = new mongoose.Types.ObjectId()
+test('submission removes the complaint if Supervisor notification creation fails', async () => {
+  const supervisorId = new mongoose.Types.ObjectId()
   const studentId = new mongoose.Types.ObjectId()
   const originalFindOne = User.findOne
   const originalFind = User.find
@@ -118,10 +126,11 @@ test('submission removes the complaint if assigned-staff notification creation f
   let removedComplaintId
 
   User.findOne = () => ({
-    sort() {
-      return this
-    },
-    select: async () => ({ _id: staffId }),
+    select: async () => ({
+      _id: supervisorId,
+      name: 'Electrical Team Supervisor',
+      teamId: 'electrical',
+    }),
   })
   User.find = () => ({
     select() {

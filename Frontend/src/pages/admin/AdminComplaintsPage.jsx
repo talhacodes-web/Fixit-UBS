@@ -5,7 +5,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import LoadingState from '../../components/LoadingState'
 import StatusBadge from '../../components/StatusBadge'
 import useAdminComplaints from '../../hooks/useAdminComplaints'
@@ -31,6 +31,8 @@ const categoryOptions = [
 export default function AdminComplaintsPage({ statusOverride = null }) {
   const { complaints, error, isLoading, updateComplaintStatus } = useAdminComplaints()
   const { status } = useParams()
+  const [searchParams] = useSearchParams()
+  const requestedCategory = searchParams.get('category')
   const initialStatus = statusOverride || status || 'All statuses'
 
   const [query, setQuery] = useState('')
@@ -44,7 +46,20 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
       : routeStatusMap[initialStatus] || 'All statuses'
   const setStatusFilter = (value) =>
     setStatusSelection({ route: initialStatus, value })
-  const [categoryFilter, setCategoryFilter] = useState('All categories')
+  const [categorySelection, setCategorySelection] = useState(() => ({
+    route: requestedCategory,
+    value: categoryOptions.includes(requestedCategory)
+      ? requestedCategory
+      : 'All categories',
+  }))
+  const categoryFilter =
+    categorySelection.route === requestedCategory
+      ? categorySelection.value
+      : categoryOptions.includes(requestedCategory)
+        ? requestedCategory
+        : 'All categories'
+  const setCategoryFilter = (value) =>
+    setCategorySelection({ route: requestedCategory, value })
   const [priorityFilter, setPriorityFilter] = useState('All priorities')
   const [sortOrder, setSortOrder] = useState('newest')
   const [actionMessage, setActionMessage] = useState('')

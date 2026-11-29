@@ -8,10 +8,28 @@ function getComplaintEndpoints(role) {
   if (role === 'Student') {
     return { complaints: '/complaints', dashboard: '/complaints/dashboard' }
   }
-  if (role === 'Staff') {
+  if (role === 'Staff Member') {
     return { complaints: '/staff/complaints', dashboard: '/staff/dashboard' }
   }
+  if (role === 'Supervisor') {
+    return {
+      complaints: '/supervisor/complaints',
+      dashboard: '/supervisor/dashboard',
+    }
+  }
   return { complaints: '/admin/complaints?limit=100', dashboard: '/admin/dashboard' }
+}
+
+async function getAllAdminComplaints(firstPage) {
+  const complaints = [...(firstPage.complaints || [])]
+  const pageCount = Number(firstPage.pagination?.pages || 1)
+
+  for (let page = 2; page <= pageCount; page += 1) {
+    const data = await apiRequest(`/admin/complaints?limit=100&page=${page}`)
+    complaints.push(...(data.complaints || []))
+  }
+
+  return complaints
 }
 
 export function ComplaintProvider({ children }) {
@@ -39,7 +57,11 @@ export function ComplaintProvider({ children }) {
         apiRequest(endpoints.dashboard),
       ])
       if (requestVersion !== requestId.current) return
-      const rows = complaintData.complaints || []
+      const rows =
+        userRole === 'Admin'
+          ? await getAllAdminComplaints(complaintData)
+          : complaintData.complaints || []
+      if (requestVersion !== requestId.current) return
       setComplaints(rows.map(normalizeComplaint))
       setDashboard(dashboardData)
       setLoadedUserId(userId)
@@ -78,8 +100,10 @@ export function ComplaintProvider({ children }) {
     const endpoint =
       userRole === 'Student'
         ? `/complaints/${complaintId}`
-        : userRole === 'Staff'
+        : userRole === 'Staff Member'
           ? `/staff/complaints/${complaintId}`
+          : userRole === 'Supervisor'
+            ? `/supervisor/complaints/${complaintId}`
           : `/admin/complaints/${complaintId}`
     try {
       const data = await apiRequest(endpoint)
@@ -118,8 +142,8 @@ export function ComplaintProvider({ children }) {
     resolutionNote,
   ) => {
     const complaint = visibleComplaints.find((item) => item.id === complaintId)
-    const isStaff = userRole === 'Staff'
-    const body = isStaff
+    const isStaffMember = userRole === 'Staff Member'
+    const body = isStaffMember
       ? {
           ...(!complaint || nextStatus !== complaint.status
             ? { status: nextStatus }
@@ -132,7 +156,7 @@ export function ComplaintProvider({ children }) {
 
     try {
       const data = await apiRequest(
-        isStaff
+        isStaffMember
           ? `/staff/complaints/${complaintId}`
           : `/admin/complaints/${complaintId}/status`,
         { method: 'PATCH', body },
@@ -162,35 +186,21 @@ export function ComplaintProvider({ children }) {
     }
   }, [refreshComplaints, userRole, visibleComplaints])
 
-  const reassignComplaint = useCallback(async (
-    complaintId,
-    staffAccount,
-    overrideCategory = false,
-  ) => {
+  const reassignComplaint = useCallback(async (complaintId, staffMemberId, note = '') => {
     try {
       const data = await apiRequest(
-        `/admin/complaints/${complaintId}/reassign`,
+        `/admin/complaints/${complaintId}/reassign-team`,
         {
           method: 'PATCH',
           body: {
-            staffId: staffAccount.id,
-            overrideCategory,
+            staffMemberId: staffMemberId || null,
+            ...(note.trim() ? { note: note.trim() } : {}),
           },
         },
       )
       const currentComplaint = visibleComplaints.find((item) => item.id === complaintId)
       if (currentComplaint) {
-        const updated = normalizeComplaint({
-          ...currentComplaint,
-          ...data.complaint,
-          submittedBy: currentComplaint.submittedBy,
-          assignedStaff: {
-            _id: staffAccount.id,
-            name: staffAccount.name,
-            email: staffAccount.email,
-            assignedCategories: staffAccount.assignedCategories,
-          },
-        })
+        const updated = normalizeComplaint(data.complaint)
         setComplaints((currentComplaints) =>
           currentComplaints.map((item) =>
             item.id === complaintId ? updated : item,
@@ -206,9 +216,41 @@ export function ComplaintProvider({ children }) {
     }
   }, [refreshComplaints, visibleComplaints])
 
+  const assignTeamComplaint = useCallback(async (
+    complaintId,
+    staffMemberId,
+    note = '',
+  ) => {
+    try {
+      const data = await apiRequest(
+        `/supervisor/complaints/${complaintId}/assignment`,
+        {
+          method: 'PATCH',
+          body: {
+            staffMemberId,
+            ...(note.trim() ? { note: note.trim() } : {}),
+          },
+        },
+      )
+      const updated = normalizeComplaint(data.complaint)
+      setComplaints((currentComplaints) =>
+        currentComplaints.map((item) =>
+          item.id === complaintId ? updated : item,
+        ),
+      )
+      await refreshComplaints()
+      window.dispatchEvent(new Event('fixit:data-updated'))
+      return updated
+    } catch (requestError) {
+      setError(requestError.message)
+      throw requestError
+    }
+  }, [refreshComplaints])
+
   const value = useMemo(
     () => ({
       addComplaint,
+      assignTeamComplaint,
       complaints: visibleComplaints,
       dashboard: visibleDashboard,
       error: visibleError,
@@ -220,6 +262,7 @@ export function ComplaintProvider({ children }) {
     }),
     [
       addComplaint,
+      assignTeamComplaint,
       visibleComplaints,
       visibleDashboard,
       visibleError,

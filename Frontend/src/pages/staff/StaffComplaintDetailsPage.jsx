@@ -108,11 +108,19 @@ export default function StaffComplaintDetailsPage() {
         </div>
         <div className="mt-6 grid gap-3 sm:grid-cols-3">
           <div className="rounded-xl bg-[#FAFAFA] p-4"><p className="text-xs font-semibold uppercase text-[#6B7280]">Priority</p><p className="mt-2 font-semibold text-[#1F2937]">{complaint.priority}</p></div>
-          <div className="rounded-xl bg-[#FAFAFA] p-4"><p className="text-xs font-semibold uppercase text-[#6B7280]">Student</p><p className="mt-2 font-semibold text-[#1F2937]">{complaint.studentName}</p></div>
+          <div className="rounded-xl bg-[#FAFAFA] p-4"><p className="text-xs font-semibold uppercase text-[#6B7280]">Submitted</p><p className="mt-2 font-semibold text-[#1F2937]">{complaint.date}</p></div>
           <div className="rounded-xl bg-[#FAFAFA] p-4"><p className="text-xs font-semibold uppercase text-[#6B7280]">Location</p><p className="mt-2 flex items-center gap-1 font-semibold text-[#1F2937]"><MapPin size={15} />{complaint.location}</p></div>
         </div>
         <h2 className="mt-6 font-bold text-[#1F2937]">Complaint details</h2>
         <p className="mt-2 text-sm leading-7 text-[#4B5563]">{complaint.description}</p>
+        {complaint.attachments?.length > 0 && (
+          <div className="mt-6 border-t border-[#E5E7EB] pt-5">
+            <h2 className="font-bold text-[#1F2937]">Attachments</h2>
+            <p className="mt-2 text-sm text-[#6B7280]">
+              {complaint.attachments.length} image attachment(s) are associated with this complaint.
+            </p>
+          </div>
+        )}
         {complaint.resolutionNotesHistory.length > 0 && (
           <div className="mt-6 border-t border-[#E5E7EB] pt-5">
             <h2 className="font-bold text-[#1F2937]">Previous resolution notes</h2>

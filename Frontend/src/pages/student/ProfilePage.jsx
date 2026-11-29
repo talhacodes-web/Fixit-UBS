@@ -11,7 +11,10 @@ export default function ProfilePage() {
     ['Email address', currentUser.email],
     ...(isStudent
       ? [['Student ID', currentUser.studentId || 'Not provided']]
-      : [['Assigned category', currentUser.category || 'Not assigned']]),
+      : [[
+          currentUser.role === 'Supervisor' ? 'Team category' : 'Assigned category',
+          currentUser.category || 'Not assigned',
+        ]]),
     ['Account role', currentUser.role],
     ['Account status', currentUser.active ? 'Active' : 'Inactive'],
   ]

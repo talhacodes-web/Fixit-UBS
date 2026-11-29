@@ -20,13 +20,13 @@ const steps = [
   ],
   [
     '02',
-    'Administrative Review',
-    'The UBS administrator reviews the complaint, assesses its priority, and updates its status.',
+    'Supervisor Assignment',
+    'The category routes the complaint to its team Supervisor, who assigns it to a Staff Member.',
   ],
   [
     '03',
-    'Track Progress',
-    'Log in whenever you need to check the latest available status of your complaint.',
+    'Resolve and Track',
+    'The assigned Staff Member works on the complaint and records its resolution for the Student, Supervisor, and Admin.',
   ],
 ]
 
@@ -49,9 +49,8 @@ export default function LandingPage() {
               </h1>
               <p className="mt-6 max-w-xl text-lg leading-8 text-[#6B7280]">
                 Have an issue related to your department? FixIt-UBS gives UBS
-                students a simple, organized way to submit complaints and
-                track their progress while helping administrators respond more
-                effectively.
+                students a clear way to submit complaints, route them to the
+                relevant team Supervisor, and track progress through resolution.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link to="/login">
@@ -152,9 +151,9 @@ export default function LandingPage() {
         </section>
 
         <section className="bg-[#FAFAFA] px-5 py-20 lg:px-8">
-          <SectionHeading eyebrow="Examples of concerns" title="What Can You Report?">
-            These are initial suggestions, not the officially approved UBS
-            complaint categories.
+          <SectionHeading eyebrow="Complaint categories" title="What Can You Report?">
+            Select the category that best matches your concern. Each category
+            is automatically routed to its team Supervisor.
           </SectionHeading>
           <div className="mx-auto mt-12 grid max-w-7xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {complaintCategories.map(({ title, text, icon: Icon }) => (

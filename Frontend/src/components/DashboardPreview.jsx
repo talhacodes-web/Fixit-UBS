@@ -16,51 +16,31 @@ export default function DashboardPreview() {
             <span className="grid size-8 place-items-center rounded-lg bg-[#C62828] text-white">
               <Building2 size={16} />
             </span>
-            <span className="text-sm font-bold">Student overview</span>
+            <span className="text-sm font-bold">Complaint workflow</span>
           </div>
           <Bell size={17} className="text-[#6B7280]" />
         </div>
         <div className="bg-[#FAFAFA] p-5">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <p className="text-xs text-[#6B7280]">Good morning</p>
-              <p className="font-bold text-[#1F2937]">Your complaints</p>
+              <p className="text-xs text-[#6B7280]">Category-based routing</p>
+              <p className="font-bold text-[#1F2937]">From report to resolution</p>
             </div>
             <span className="rounded-lg bg-[#FFF1F1] p-2 text-[#C62828]">
               <Sparkles size={16} />
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            {[
-              ['Total complaints', '08'],
-              ['Resolved', '05'],
-            ].map(([label, count]) => (
-              <div
-                key={label}
-                className="rounded-xl border border-[#E5E7EB] bg-white p-3"
-              >
-                <p className="text-xs text-[#6B7280]">{label}</p>
-                <p className="mt-1 text-2xl font-bold text-[#1F2937]">{count}</p>
-                <p className="mt-1 text-[11px] text-[#6B7280]">Demo data</p>
-              </div>
-            ))}
-          </div>
-          <div className="mt-4 rounded-xl border border-[#E5E7EB] bg-white p-4">
+          <div className="rounded-xl border border-[#E5E7EB] bg-white p-4">
             <div className="mb-3 flex items-center justify-between">
-              <p className="text-xs font-bold">Recent complaint</p>
-              <span className="rounded-full bg-[#FFF7E6] px-2 py-1 text-[10px] font-semibold text-[#9A6700]">
-                Pending
+              <p className="text-xs font-bold">Bathroom / Cleanliness</p>
+              <span className="rounded-full bg-[#FFF1F1] px-2 py-1 text-[10px] font-semibold text-[#C62828]">
+                Sanitary Team
               </span>
             </div>
-            <p className="text-sm font-semibold">
-              Classroom Projector Not Working
-            </p>
-            <p className="mt-1 text-xs text-[#6B7280]">
-              Classroom Infrastructure · Medium priority
-            </p>
+            <p className="text-sm font-semibold">Automatically routed to the team Supervisor</p>
             <div className="mt-4 flex items-center gap-2 text-xs text-[#6B7280]">
               <span className="size-2 rounded-full bg-[#C62828]" />
-              Updated recently
+              The Supervisor assigns a Staff Member
               <ChevronRight size={14} className="ml-auto" />
             </div>
           </div>

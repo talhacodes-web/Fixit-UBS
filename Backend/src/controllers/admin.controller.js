@@ -1,6 +1,7 @@
 const createHttpError = require('../utils/httpError.util')
 const {
   createStaffAccount,
+  createTeamAccount,
   getAdminComplaint,
   getAdminComplaints,
   getAdminDashboard,
@@ -8,11 +9,16 @@ const {
   getAdminStaff,
   getAdminStaffComplaints,
   getAdminStudents,
+  getAdminTeamAccounts,
+  getAdminTeamComplaints,
+  getAdminTeams,
   markAllAdminNotificationsRead,
   markAdminNotificationRead,
   reassignComplaint,
+  reassignTeamComplaint,
   updateComplaintStatus,
   updateStaffAccount,
+  updateTeamAccount,
 } = require('../services/admin.service')
 
 async function getDashboard(req, res) {
@@ -47,6 +53,43 @@ async function changeComplaintAssignment(req, res) {
     req.body,
   )
   res.status(200).json({ success: true, data: { complaint } })
+}
+
+async function changeTeamComplaintAssignment(req, res) {
+  const complaint = await reassignTeamComplaint(
+    req.user._id,
+    req.params.complaintId,
+    req.body,
+  )
+  res.status(200).json({ success: true, data: { complaint } })
+}
+
+async function listTeams(req, res) {
+  const teams = await getAdminTeams()
+  res.status(200).json({ success: true, data: { teams } })
+}
+
+async function listTeamComplaints(req, res) {
+  const result = await getAdminTeamComplaints(
+    req.params.teamId,
+    req.query,
+  )
+  res.status(200).json({ success: true, data: result })
+}
+
+async function listTeamAccounts(req, res) {
+  const accounts = await getAdminTeamAccounts()
+  res.status(200).json({ success: true, data: { accounts } })
+}
+
+async function addTeamAccount(req, res) {
+  const account = await createTeamAccount(req.body)
+  res.status(201).json({ success: true, data: { account } })
+}
+
+async function editTeamAccount(req, res) {
+  const account = await updateTeamAccount(req.params.accountId, req.body)
+  res.status(200).json({ success: true, data: { account } })
 }
 
 async function listStaff(req, res) {
@@ -100,9 +143,12 @@ async function markAllNotificationsRead(req, res) {
 
 module.exports = {
   addStaff,
+  addTeamAccount,
+  changeTeamComplaintAssignment,
   changeComplaintAssignment,
   changeComplaintStatus,
   editStaff,
+  editTeamAccount,
   getComplaintDetails,
   getDashboard,
   listComplaints,
@@ -110,6 +156,9 @@ module.exports = {
   listStaff,
   listStaffComplaints,
   listStudents,
+  listTeamAccounts,
+  listTeamComplaints,
+  listTeams,
   markAllNotificationsRead,
   markNotificationRead,
 }

@@ -1,7 +1,16 @@
+const { randomBytes } = require('node:crypto')
 const mongoose = require('mongoose')
-const { assignedStaffByCategory } = require('../src/constants/complaintCategories')
 const User = require('../src/models/user.model')
 const { hashPassword } = require('../src/utils/password.util')
+const {
+  StaffAccountConfigurationError,
+  buildTeamAccounts,
+} = require('../src/config/staffAccounts.config')
+const {
+  getCredentialRecord,
+  saveCredentialRecord,
+  credentialsFile,
+} = require('./credentialStore')
 
 class SeedConfigurationError extends Error {
   constructor(message) {
@@ -10,39 +19,16 @@ class SeedConfigurationError extends Error {
   }
 }
 
-const staffSeedConfig = [
-  {
-    prefix: 'INITIAL_SANITARY',
-    category: 'Bathroom / Cleanliness',
-  },
-  {
-    prefix: 'INITIAL_ELECTRICAL',
-    category: 'Electrical Problems',
-  },
-  {
-    prefix: 'INITIAL_MAINTENANCE',
-    category: 'Furniture Problems',
-  },
-  {
-    prefix: 'INITIAL_IT',
-    category: 'Internet / Computer Issues',
-  },
-  {
-    prefix: 'INITIAL_INFRASTRUCTURE',
-    category: 'Classroom Infrastructure',
-  },
-]
-
 function requiredValue(environment, key) {
   const value = environment[key]
   if (typeof value !== 'string' || !value.trim()) {
     throw new SeedConfigurationError(`Set ${key} before running the account seed.`)
   }
-  return value
+  return value.trim()
 }
 
 function normalizeEmail(value, key) {
-  const email = requiredValue({ [key]: value }, key).trim().toLowerCase()
+  const email = requiredValue({ [key]: value }, key).toLowerCase()
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new SeedConfigurationError(`${key} must be a valid email address.`)
   }
@@ -59,7 +45,7 @@ function validateSeedPassword(password, key) {
 }
 
 function buildSeedAccounts(environment) {
-  const adminName = requiredValue(environment, 'INITIAL_ADMIN_NAME').trim()
+  const adminName = requiredValue(environment, 'INITIAL_ADMIN_NAME')
   if (adminName.length < 2 || adminName.length > 100) {
     throw new SeedConfigurationError(
       'INITIAL_ADMIN_NAME must be between 2 and 100 characters.',
@@ -73,6 +59,16 @@ function buildSeedAccounts(environment) {
   const adminPassword = requiredValue(environment, 'INITIAL_ADMIN_PASSWORD')
   validateSeedPassword(adminPassword, 'INITIAL_ADMIN_PASSWORD')
 
+  let teamAccounts
+  try {
+    teamAccounts = buildTeamAccounts(environment)
+  } catch (error) {
+    if (error instanceof StaffAccountConfigurationError) {
+      throw new SeedConfigurationError(error.message)
+    }
+    throw error
+  }
+
   const accounts = [
     {
       label: 'Admin',
@@ -80,94 +76,135 @@ function buildSeedAccounts(environment) {
       email: adminEmail,
       password: adminPassword,
       role: 'Admin',
-      assignedCategories: [],
+      teamId: undefined,
     },
+    ...teamAccounts,
   ]
-
-  for (const { prefix, category } of staffSeedConfig) {
-    const emailKey = `${prefix}_EMAIL`
-    const passwordKey = `${prefix}_PASSWORD`
-    const assignedStaffName = assignedStaffByCategory[category]
-    const password = requiredValue(environment, passwordKey)
-    validateSeedPassword(password, passwordKey)
-    accounts.push({
-      label: assignedStaffName,
-      name: assignedStaffName,
-      email: normalizeEmail(environment[emailKey], emailKey),
-      password,
-      role: 'Staff',
-      assignedCategories: [category],
-    })
-  }
-
   const distinctEmails = new Set(accounts.map((account) => account.email))
   if (distinctEmails.size !== accounts.length) {
     throw new SeedConfigurationError(
-      'Each initial Admin and Staff account must use a distinct email address.',
+      'Each initial Admin, Supervisor, and Staff Member must use a distinct email address.',
     )
   }
 
   return accounts
 }
 
-function ensureExistingAccountMatches(existing, expected) {
-  const categories = [...existing.assignedCategories].sort()
-  const expectedCategories = [...expected.assignedCategories].sort()
-  const categoriesMatch =
-    categories.length === expectedCategories.length &&
-    categories.every((category, index) => category === expectedCategories[index])
-
-  if (existing.role !== expected.role || !categoriesMatch) {
+function ensureExistingAccountMatches(existing, expected, supervisorId) {
+  const teamMatches = existing.teamId === expected.teamId
+  const supervisorMatches =
+    expected.role !== 'Staff Member' ||
+    String(existing.supervisorId) === String(supervisorId)
+  if (existing.role !== expected.role || !teamMatches || !supervisorMatches) {
     throw new SeedConfigurationError(
-      `Existing account for ${expected.label} has a different role or category assignment.`,
+      `Existing account for ${expected.label} has a different role or team assignment.`,
     )
   }
 }
 
-async function seedAccount(account) {
+async function seedAccount(account, supervisorIds) {
+  const supervisorId = account.supervisorTeamId
+    ? supervisorIds.get(account.supervisorTeamId)
+    : undefined
+  if (account.role === 'Staff Member' && !supervisorId) {
+    throw new SeedConfigurationError(
+      `Create the ${account.teamId} Supervisor before seeding its Staff Members.`,
+    )
+  }
+
   const existing = await User.findOne({ email: account.email }).select(
-    'role assignedCategories',
+    '_id role teamId supervisorId',
   )
   if (existing) {
-    ensureExistingAccountMatches(existing, account)
+  ensureExistingAccountMatches(existing, account, supervisorId)
+
+  if (account.role === 'Admin') {
+    existing.name = account.name
+    existing.password = await hashPassword(account.password)
+    existing.isActive = true
+
+    await existing.save()
+
+    console.log('Initial Admin account updated from environment variables.')
+  } else {
     console.log(`Initial ${account.label} account already exists.`)
-    return
   }
 
-  const passwordHash = await hashPassword(account.password)
-  try {
-    await User.create({
-      name: account.name,
+  return existing._id
+}
+
+  let password = account.password
+  if (account.role !== 'Admin') {
+    const savedCredential = await getCredentialRecord(account.email)
+    password = savedCredential?.password || randomBytes(32).toString('base64url')
+    await saveCredentialRecord({
       email: account.email,
-      password: passwordHash,
+      name: account.name,
+      password,
       role: account.role,
-      assignedCategories: account.assignedCategories,
-      isActive: true,
+      teamId: account.teamId,
+      status: 'pending',
     })
-    console.log(`Created initial ${account.label} account.`)
-  } catch (error) {
-    if (error.code !== 11000) throw error
-
-    const concurrentAccount = await User.findOne({ email: account.email }).select(
-      'role assignedCategories',
-    )
-    if (!concurrentAccount) throw error
-    ensureExistingAccountMatches(concurrentAccount, account)
-    console.log(`Initial ${account.label} account already exists.`)
   }
+
+  const user = new User({
+    name: account.name,
+    email: account.email,
+    password: await hashPassword(password),
+    role: account.role,
+    teamId: account.teamId,
+    supervisorId,
+    assignedCategories: [],
+    isActive: true,
+  })
+
+  try {
+    await user.save()
+  } catch (error) {
+    if (error.code === 11000) {
+      const concurrentAccount = await User.findOne({ email: account.email })
+        .select('_id role teamId supervisorId')
+      if (!concurrentAccount) throw error
+      ensureExistingAccountMatches(concurrentAccount, account, supervisorId)
+      return concurrentAccount._id
+    }
+    throw error
+  }
+
+  if (account.role !== 'Admin') {
+    await saveCredentialRecord({
+      email: account.email,
+      name: account.name,
+      password,
+      role: account.role,
+      teamId: account.teamId,
+      status: 'ready',
+    })
+  }
+  console.log(`Created initial ${account.label} account.`)
+  return user._id
 }
 
 async function runSeed(environment = process.env) {
   require('../src/config/env.config')
+
   const accounts = buildSeedAccounts(environment)
-  const connectDB = require('../src/config/db.config')
+  const connectDB = require('../src/config/db.config.js')
+  const supervisorIds = new Map()
 
   try {
     await connectDB()
     await User.init()
-    for (const account of accounts) {
-      await seedAccount(account)
+    for (const account of accounts.filter((item) => item.role !== 'Staff Member')) {
+      const id = await seedAccount(account, supervisorIds)
+      if (account.role === 'Supervisor') {
+        supervisorIds.set(account.teamId, id)
+      }
     }
+    for (const account of accounts.filter((item) => item.role === 'Staff Member')) {
+      await seedAccount(account, supervisorIds)
+    }
+    console.log(`Initial team credentials are stored in ${credentialsFile}.`)
   } finally {
     if (mongoose.connection.readyState !== 0) {
       await mongoose.disconnect()
@@ -187,4 +224,8 @@ if (require.main === module) {
   })
 }
 
-module.exports = { buildSeedAccounts, runSeed, SeedConfigurationError }
+module.exports = {
+  buildSeedAccounts,
+  runSeed,
+  SeedConfigurationError,
+}

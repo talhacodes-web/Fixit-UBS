@@ -6,16 +6,17 @@ import LoadingState from '../components/LoadingState'
 import useAuth from '../hooks/useAuth'
 import useNotifications from '../hooks/useNotifications'
 
-const navigation = [
-  { label: 'Dashboard', to: '/staff/dashboard', icon: LayoutDashboard },
-  { label: 'Complaint history', to: '/staff/dashboard#history', icon: ClipboardList },
-  { label: 'Notifications', to: '/staff/notifications', icon: Bell },
-  { label: 'Profile', to: '/staff/profile', icon: UserRound },
-]
+function NavigationLinks({ onNavigate, supervisor }) {
+  const root = supervisor ? '/supervisor' : '/staff'
+  const navigation = [
+    { label: supervisor ? 'Team dashboard' : 'Dashboard', to: `${root}/dashboard`, icon: LayoutDashboard },
+    { label: 'Complaint history', to: `${root}/dashboard#history`, icon: ClipboardList },
+    { label: 'Notifications', to: `${root}/notifications`, icon: Bell },
+    { label: 'Profile', to: `${root}/profile`, icon: UserRound },
+  ]
 
-function NavigationLinks({ onNavigate }) {
   return (
-    <nav className="space-y-1" aria-label="Staff navigation">
+    <nav className="space-y-1" aria-label={supervisor ? 'Supervisor navigation' : 'Staff navigation'}>
       {navigation.map(({ label, to, icon: Icon }) => (
         <NavLink
           key={to}
@@ -37,7 +38,7 @@ function NavigationLinks({ onNavigate }) {
   )
 }
 
-function Sidebar({ mobile = false, onClose }) {
+function Sidebar({ mobile = false, onClose, supervisor }) {
   const { currentUser, logout } = useAuth()
   const navigate = useNavigate()
 
@@ -51,11 +52,17 @@ function Sidebar({ mobile = false, onClose }) {
           </button>
         )}
       </div>
-      <p className="mb-3 mt-10 px-3 text-xs font-bold uppercase tracking-[0.16em] text-[#9CA3AF]">Staff workspace</p>
-      <NavigationLinks onNavigate={onClose} />
+      <p className="mb-3 mt-10 px-3 text-xs font-bold uppercase tracking-[0.16em] text-[#9CA3AF]">
+        {supervisor ? 'Supervisor workspace' : 'Staff workspace'}
+      </p>
+      <NavigationLinks onNavigate={onClose} supervisor={supervisor} />
       <div className="mt-auto rounded-2xl bg-[#FFF1F1] p-4">
-        <p className="text-sm font-semibold text-[#1F2937]">{currentUser?.category}</p>
-        <p className="mt-1 text-xs leading-5 text-[#6B7280]">Only complaints assigned to your team are shown.</p>
+        <p className="text-sm font-semibold text-[#1F2937]">{currentUser?.teamName || currentUser?.category}</p>
+        <p className="mt-1 text-xs leading-5 text-[#6B7280]">
+          {supervisor
+            ? 'Manage complaints and Staff Members for your team.'
+            : 'Only complaints assigned to your account are shown.'}
+        </p>
         <button
           type="button"
           onClick={() => {
@@ -83,9 +90,9 @@ function TopBar({ onOpenMenu }) {
         </button>
         <div className="hidden lg:block">
           <p className="text-sm font-semibold text-[#1F2937]">Staff portal</p>
-          <p className="text-xs text-[#6B7280]">{currentUser?.category}</p>
+          <p className="text-xs text-[#6B7280]">{currentUser?.teamName || currentUser?.category}</p>
         </div>
-        <Link to="/staff/notifications" className="relative ml-auto rounded-xl p-2.5 text-[#6B7280] hover:bg-[#FFF1F1] hover:text-[#C62828]" aria-label="View assigned complaint notifications">
+        <Link to={`${currentUser?.role === 'Supervisor' ? '/supervisor' : '/staff'}/notifications`} className="relative ml-auto rounded-xl p-2.5 text-[#6B7280] hover:bg-[#FFF1F1] hover:text-[#C62828]">
           <Bell size={19} />
           {unreadCount > 0 && <span className="absolute right-1 top-1 rounded-full bg-[#C62828] px-1 text-[10px] font-bold text-white">{unreadCount}</span>}
         </Link>
@@ -93,7 +100,7 @@ function TopBar({ onOpenMenu }) {
           <span className="grid size-9 place-items-center rounded-full bg-[#FFF1F1] text-sm font-bold text-[#C62828]">ST</span>
           <div className="hidden sm:block">
             <p className="text-sm font-semibold text-[#1F2937]">{currentUser?.name}</p>
-            <p className="text-xs text-[#6B7280]">Staff</p>
+            <p className="text-xs text-[#6B7280]">{currentUser?.role}</p>
           </div>
         </div>
       </div>
@@ -101,21 +108,28 @@ function TopBar({ onOpenMenu }) {
   )
 }
 
-export default function StaffLayout() {
+function TeamLayout({ supervisor = false }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const { currentUser, isLoading } = useAuth()
 
   if (isLoading) return <LoadingState />
-  if (currentUser?.role !== 'Staff') return <Navigate to="/login" replace />
+  const requiredRole = supervisor ? 'Supervisor' : 'Staff Member'
+  if (currentUser?.role !== requiredRole) return <Navigate to="/login" replace />
 
   return (
     <div className="min-h-screen bg-[#FAFAFA]">
       <div className="flex min-h-screen">
-        <Sidebar />
+        <Sidebar supervisor={supervisor} />
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-40 lg:hidden">
             <button type="button" className="absolute inset-0 bg-[#1F2937]/40" onClick={() => setMobileMenuOpen(false)} aria-label="Close navigation menu" />
-            <div className="relative h-full"><Sidebar mobile onClose={() => setMobileMenuOpen(false)} /></div>
+            <div className="relative h-full">
+              <Sidebar
+                mobile
+                supervisor={supervisor}
+                onClose={() => setMobileMenuOpen(false)}
+              />
+            </div>
           </div>
         )}
         <div className="flex min-w-0 flex-1 flex-col">
@@ -127,4 +141,12 @@ export default function StaffLayout() {
       </div>
     </div>
   )
+}
+
+export default function StaffLayout() {
+  return <TeamLayout />
+}
+
+export function SupervisorLayout() {
+  return <TeamLayout supervisor />
 }

@@ -5,17 +5,17 @@ import { AuthContext } from './AuthContextValue'
 
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null)
-  const [staffAccounts, setStaffAccounts] = useState([])
-  const [staffAccountsOwnerId, setStaffAccountsOwnerId] = useState(null)
+  const [teamAccounts, setTeamAccounts] = useState([])
+  const [teamAccountsOwnerId, setTeamAccountsOwnerId] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
   const [authError, setAuthError] = useState('')
-  const [staffError, setStaffError] = useState('')
+  const [teamAccountsError, setTeamAccountsError] = useState('')
 
-  const refreshStaffAccounts = useCallback(async () => {
-    setStaffError('')
-    const data = await apiRequest('/admin/staff')
-    setStaffAccounts((data.staff || []).map(normalizeStaff))
-    setStaffAccountsOwnerId(currentUser?.id || null)
+  const refreshTeamAccounts = useCallback(async () => {
+    setTeamAccountsError('')
+    const data = await apiRequest('/admin/team-accounts')
+    setTeamAccounts((data.accounts || []).map(normalizeStaff))
+    setTeamAccountsOwnerId(currentUser?.id || null)
   }, [currentUser?.id])
 
   useEffect(() => {
@@ -41,23 +41,24 @@ export function AuthProvider({ children }) {
 
     let active = true
     Promise.resolve()
-      .then(refreshStaffAccounts)
+      .then(refreshTeamAccounts)
       .catch((error) => {
-        if (active) setStaffError(error.message)
+        if (active) setTeamAccountsError(error.message)
       })
     return () => {
       active = false
     }
-  }, [currentUser?.id, currentUser?.role, refreshStaffAccounts])
+  }, [currentUser?.id, currentUser?.role, refreshTeamAccounts])
 
-  const visibleStaffAccounts = useMemo(
+  const visibleTeamAccounts = useMemo(
     () =>
-      currentUser?.role === 'Admin' && staffAccountsOwnerId === currentUser.id
-        ? staffAccounts
+      currentUser?.role === 'Admin' && teamAccountsOwnerId === currentUser.id
+        ? teamAccounts
         : [],
-    [currentUser, staffAccounts, staffAccountsOwnerId],
+    [currentUser, teamAccounts, teamAccountsOwnerId],
   )
-  const visibleStaffError = currentUser?.role === 'Admin' ? staffError : ''
+  const visibleTeamAccountsError =
+    currentUser?.role === 'Admin' ? teamAccountsError : ''
 
   const login = useCallback(async (email, password, role) => {
     const data = await apiRequest('/auth/login', {
@@ -92,8 +93,8 @@ export function AuthProvider({ children }) {
       setAuthError(`Logged out locally, but the server could not clear the session: ${error.message}`)
     } finally {
       setCurrentUser(null)
-      setStaffAccounts([])
-      setStaffAccountsOwnerId(null)
+      setTeamAccounts([])
+      setTeamAccountsOwnerId(null)
     }
   }, [])
 
@@ -107,58 +108,58 @@ export function AuthProvider({ children }) {
     return user
   }, [])
 
-  const updateStaffAccount = useCallback(async (staffId, updates) => {
-    const data = await apiRequest(`/admin/staff/${staffId}`, {
+  const updateTeamAccount = useCallback(async (accountId, updates) => {
+    const data = await apiRequest(`/admin/team-accounts/${accountId}`, {
       method: 'PATCH',
       body: updates,
     })
-    const updatedAccount = normalizeStaff(data.staff)
-    setStaffAccounts((accounts) =>
+    const updatedAccount = normalizeStaff(data.account)
+    setTeamAccounts((accounts) =>
       accounts.map((account) =>
-        account.id === staffId ? { ...account, ...updatedAccount } : account,
+        account.id === accountId ? { ...account, ...updatedAccount } : account,
       ),
     )
     return updatedAccount
   }, [])
 
-  const createStaffAccount = useCallback(async (staff) => {
-    const data = await apiRequest('/admin/staff', {
+  const createTeamAccount = useCallback(async (account) => {
+    const data = await apiRequest('/admin/team-accounts', {
       method: 'POST',
-      body: staff,
+      body: account,
     })
-    const account = normalizeStaff(data.staff)
-    await refreshStaffAccounts()
-    return account
-  }, [refreshStaffAccounts])
+    const createdAccount = normalizeStaff(data.account)
+    await refreshTeamAccounts()
+    return createdAccount
+  }, [refreshTeamAccounts])
 
   const value = useMemo(
     () => ({
       authError,
       currentUser,
-      createStaffAccount,
+      createTeamAccount,
       isLoading,
       login,
       logout,
       registerStudent,
-      refreshStaffAccounts,
-      visibleStaffAccounts,
-      visibleStaffError,
+      refreshTeamAccounts,
+      teamAccounts: visibleTeamAccounts,
+      teamAccountsError: visibleTeamAccountsError,
       updateCurrentUser,
-      updateStaffAccount,
+      updateTeamAccount,
     }),
     [
       authError,
       currentUser,
-      createStaffAccount,
+      createTeamAccount,
       isLoading,
       login,
       logout,
       registerStudent,
-      refreshStaffAccounts,
-      visibleStaffAccounts,
-      visibleStaffError,
+      refreshTeamAccounts,
+      visibleTeamAccounts,
+      visibleTeamAccountsError,
       updateCurrentUser,
-      updateStaffAccount,
+      updateTeamAccount,
     ],
   )
 

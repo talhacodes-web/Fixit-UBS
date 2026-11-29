@@ -18,11 +18,13 @@ import StudentComplaintsPage from './pages/student/StudentComplaintsPage'
 import SubmitComplaintPage from './pages/student/SubmitComplaintPage'
 import NotificationsPage from './pages/student/NotificationsPage'
 import ProfilePage from './pages/student/ProfilePage'
-import StaffLayout from './layouts/StaffLayout'
+import StaffLayout, { SupervisorLayout } from './layouts/StaffLayout'
 import StaffDashboardPage from './pages/staff/StaffDashboardPage'
 import StaffComplaintDetailsPage from './pages/staff/StaffComplaintDetailsPage'
 import StaffNotificationsPage from './pages/staff/StaffNotificationsPage'
 import AdminStaffPage from './pages/admin/AdminStaffPage'
+import SupervisorDashboardPage from './pages/supervisor/SupervisorDashboardPage'
+import SupervisorComplaintDetailsPage from './pages/supervisor/SupervisorComplaintDetailsPage'
 
 export default function App() {
   return (
@@ -58,6 +60,14 @@ export default function App() {
                 <Route index element={<Navigate to="dashboard" replace />} />
                 <Route path="dashboard" element={<StaffDashboardPage />} />
                 <Route path="complaints/:complaintId" element={<StaffComplaintDetailsPage />} />
+                <Route path="notifications" element={<StaffNotificationsPage />} />
+                <Route path="profile" element={<ProfilePage />} />
+              </Route>
+
+              <Route path="/supervisor" element={<SupervisorLayout />}>
+                <Route index element={<Navigate to="dashboard" replace />} />
+                <Route path="dashboard" element={<SupervisorDashboardPage />} />
+                <Route path="complaints/:complaintId" element={<SupervisorComplaintDetailsPage />} />
                 <Route path="notifications" element={<StaffNotificationsPage />} />
                 <Route path="profile" element={<ProfilePage />} />
               </Route>

@@ -2,9 +2,12 @@ const express = require('express')
 const { body, param, query } = require('express-validator')
 const {
   addStaff,
+  addTeamAccount,
   changeComplaintAssignment,
   changeComplaintStatus,
+  changeTeamComplaintAssignment,
   editStaff,
+  editTeamAccount,
   getComplaintDetails,
   getDashboard,
   listComplaints,
@@ -12,6 +15,9 @@ const {
   listStaff,
   listStaffComplaints,
   listStudents,
+  listTeamAccounts,
+  listTeamComplaints,
+  listTeams,
   markAllNotificationsRead,
   markNotificationRead,
 } = require('../controllers/admin.controller')
@@ -21,7 +27,10 @@ const {
 } = require('../middleware/auth.middleware')
 const verifyRequestOrigin = require('../middleware/requestOrigin.middleware')
 const validateRequest = require('../middleware/validation.middleware')
-const { complaintCategories } = require('../constants/complaintCategories')
+const {
+  complaintCategories,
+  teamIds,
+} = require('../constants/complaintCategories')
 const {
   complaintPriorities,
   complaintStatuses,
@@ -37,7 +46,7 @@ function validateBodyFields(req, allowedFields, requireFields = false) {
   }
   const keys = Object.keys(req.body)
   if (requireFields && !keys.length) {
-    throw new Error('Provide at least one Staff account update.')
+    throw new Error('Provide at least one account update.')
   }
   if (keys.some((key) => !allowedFields.includes(key))) {
     throw new Error('Request contains unsupported fields.')
@@ -51,6 +60,12 @@ const validComplaintId = param('complaintId')
 const validStaffId = param('staffId')
   .isMongoId()
   .withMessage('Staff ID is invalid.')
+const validAccountId = param('accountId')
+  .isMongoId()
+  .withMessage('Account ID is invalid.')
+const validTeamId = param('teamId')
+  .isIn(teamIds)
+  .withMessage('Team ID is invalid.')
 const validNotificationId = param('notificationId')
   .isMongoId()
   .withMessage('Notification ID is invalid.')
@@ -65,6 +80,9 @@ const complaintFilterRules = [
   query('category').optional().isIn(complaintCategories),
   query('priority').optional().isIn(complaintPriorities),
   query('assignedStaff').optional().isMongoId(),
+  query('assignedSupervisor').optional().isMongoId(),
+  query('assignedStaffMember').optional().isMongoId(),
+  query('teamId').optional().isIn(teamIds),
   query('student').optional().isMongoId(),
 ]
 const staffComplaintFilterRules = [
@@ -107,6 +125,73 @@ router.patch(
   ),
   validateRequest,
   changeComplaintAssignment,
+)
+router.patch(
+  '/complaints/:complaintId/reassign-team',
+  verifyRequestOrigin,
+  validComplaintId,
+  body('staffMemberId').optional({ nullable: true }).isMongoId(),
+  body('note').optional().isString().trim().isLength({ max: 1000 }),
+  body().custom((_, { req }) => {
+    if (!Object.hasOwn(req.body || {}, 'staffMemberId')) {
+      throw new Error('Provide a Staff Member ID or null to unassign.')
+    }
+    return validateBodyFields(req, ['staffMemberId', 'note'])
+  }),
+  validateRequest,
+  changeTeamComplaintAssignment,
+)
+
+router.get('/teams', listTeams)
+router.get(
+  '/teams/:teamId/complaints',
+  validTeamId,
+  complaintFilterRules,
+  validateRequest,
+  listTeamComplaints,
+)
+router.get('/team-accounts', listTeamAccounts)
+router.post(
+  '/team-accounts',
+  verifyRequestOrigin,
+  body('name').isString().trim().isLength({ min: 2, max: 100 }),
+  body('email').isEmail().withMessage('A valid email address is required.'),
+  validatePassword('password', 12),
+  body('role')
+    .isIn(['Supervisor', 'Staff Member'])
+    .withMessage('Account role must be Supervisor or Staff Member.'),
+  body('teamId').isIn(teamIds).withMessage('Select a supported team.'),
+  body('supervisorId').optional().isMongoId(),
+  body().custom((_, { req }) =>
+    validateBodyFields(req, [
+      'name',
+      'email',
+      'password',
+      'role',
+      'teamId',
+      'supervisorId',
+    ]),
+  ),
+  validateRequest,
+  addTeamAccount,
+)
+router.patch(
+  '/team-accounts/:accountId',
+  verifyRequestOrigin,
+  validAccountId,
+  body('name').optional().isString().trim().isLength({ min: 2, max: 100 }),
+  body('teamId').optional().isIn(teamIds),
+  body('supervisorId').optional().isMongoId(),
+  body('isActive').optional().isBoolean().toBoolean(),
+  body().custom((_, { req }) =>
+    validateBodyFields(
+      req,
+      ['name', 'teamId', 'supervisorId', 'isActive'],
+      true,
+    ),
+  ),
+  validateRequest,
+  editTeamAccount,
 )
 
 router.get('/staff', listStaff)

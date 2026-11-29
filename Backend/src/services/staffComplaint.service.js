@@ -22,24 +22,103 @@ const complaintStatuses = Object.freeze([
   'Rejected',
 ])
 
-function getAssignedComplaints(staffId) {
-  return Complaint.find({ assignedStaff: staffId })
-    .sort({ createdAt: -1 })
-    .populate('submittedBy', 'name studentId')
+function toStaffComplaint(complaint) {
+  const record =
+    typeof complaint.toObject === 'function'
+      ? complaint.toObject()
+      : complaint
+  const {
+    _id,
+    title,
+    description,
+    category,
+    status,
+    priority,
+    location,
+    attachments,
+    resolutionNotes,
+    resolutionNotesHistory,
+    statusHistory,
+    assignmentHistory,
+    resolvedAt,
+    isClosed,
+    createdAt,
+    updatedAt,
+  } = record
+
+  return {
+    _id,
+    title,
+    description,
+    category,
+    status,
+    priority,
+    location,
+    attachments: (attachments || []).map(({ mimeType, size }) => ({
+      mimeType,
+      size,
+    })),
+    resolutionNotes,
+    resolutionNotesHistory: (resolutionNotesHistory || []).map(
+      ({ note, addedAt }) => ({ note, addedAt }),
+    ),
+    statusHistory: (statusHistory || []).map(
+      ({ previousStatus, newStatus, note, changedAt }) => ({
+        previousStatus,
+        newStatus,
+        note,
+        changedAt,
+      }),
+    ),
+    assignmentHistory: (assignmentHistory || []).map(
+      ({
+        previousSupervisor,
+        newSupervisor,
+        previousStaffMember,
+        newStaffMember,
+        changedAt,
+        note,
+      }) => ({
+        previousSupervisor,
+        newSupervisor,
+        previousStaffMember,
+        newStaffMember,
+        changedAt,
+        note,
+      }),
+    ),
+    resolvedAt,
+    isClosed,
+    createdAt,
+    updatedAt,
+  }
 }
 
-async function getStaffDashboard(staffId) {
+async function getAssignedComplaints(staffMemberId) {
+  const complaints = await Complaint.find({
+    assignedStaffMember: staffMemberId,
+  })
+    .select(
+      '-submittedBy -statusHistory.updatedBy -assignmentHistory.changedBy -resolutionNotesHistory.addedBy',
+    )
+    .sort({ createdAt: -1 })
+  return complaints.map(toStaffComplaint)
+}
+
+async function getStaffDashboard(staffMemberId) {
   const [statusCounts, recentComplaints, notificationSummary] =
     await Promise.all([
       Complaint.aggregate([
-        { $match: { assignedStaff: staffId } },
+        { $match: { assignedStaffMember: staffMemberId } },
         { $group: { _id: '$status', count: { $sum: 1 } } },
       ]),
-      Complaint.find({ assignedStaff: staffId })
+      Complaint.find({ assignedStaffMember: staffMemberId })
+        .select(
+          '-submittedBy -statusHistory.updatedBy -assignmentHistory.changedBy -resolutionNotesHistory.addedBy',
+        )
         .sort({ createdAt: -1 })
-        .limit(5)
-        .populate('submittedBy', 'name studentId'),
-      getRecipientNotificationSummary(staffId),
+        .limit(5),
+      getRecipientNotificationSummary(staffMemberId),
     ])
   const complaintsByStatus = Object.fromEntries(
     complaintStatuses.map((status) => [status, 0]),
@@ -53,31 +132,41 @@ async function getStaffDashboard(staffId) {
       0,
     ),
     unreadNotifications: notificationSummary.unreadCount,
-    recentComplaints,
+    recentComplaints: recentComplaints.map(toStaffComplaint),
   }
 }
 
-function getAssignedComplaint(staffId, complaintId) {
-  return Complaint.findOne({
-    _id: complaintId,
-    assignedStaff: staffId,
-  })
-    .populate('submittedBy', 'name studentId')
-    .populate('statusHistory.updatedBy', 'name role')
-    .populate('resolutionNotesHistory.addedBy', 'name role')
-}
-
-async function updateAssignedComplaint(staffId, complaintId, input) {
+async function getAssignedComplaint(staffMemberId, complaintId) {
   const complaint = await Complaint.findOne({
     _id: complaintId,
-    assignedStaff: staffId,
+    assignedStaffMember: staffMemberId,
+  })
+    .select(
+      '-submittedBy -statusHistory.updatedBy -assignmentHistory.changedBy -resolutionNotesHistory.addedBy',
+    )
+  return complaint ? toStaffComplaint(complaint) : null
+}
+
+async function updateAssignedComplaint(staffMemberId, complaintId, input) {
+  const complaint = await Complaint.findOne({
+    _id: complaintId,
+    assignedStaffMember: staffMemberId,
   })
   if (!complaint) {
     throw createHttpError(404, 'Complaint was not found.')
   }
 
-  if (complaint.status === 'Rejected') {
-    throw createHttpError(409, 'Rejected complaints can only be updated by Admin.')
+  if (complaint.isClosed || ['Resolved', 'Rejected'].includes(complaint.status)) {
+    throw createHttpError(409, 'Closed complaints cannot be updated.')
+  }
+  if (input.status === 'Resolved' && !input.resolutionNotes?.trim()) {
+    throw createHttpError(400, 'Add a resolution note before closing the complaint.')
+  }
+  if (!complaint.assignedSupervisor) {
+    throw createHttpError(
+      409,
+      'The complaint has no assigned Supervisor to notify.',
+    )
   }
 
   const statusChanged =
@@ -103,6 +192,9 @@ async function updateAssignedComplaint(staffId, complaintId, input) {
 
   const previousStatus = complaint.status
   const previousNotes = complaint.resolutionNotes
+  const previousResolvedBy = complaint.resolvedBy
+  const previousResolvedAt = complaint.resolvedAt
+  const previousIsClosed = complaint.isClosed
   const previousStatusHistoryLength = complaint.statusHistory.length
   const previousNotesHistoryLength = complaint.resolutionNotesHistory.length
 
@@ -111,9 +203,14 @@ async function updateAssignedComplaint(staffId, complaintId, input) {
     complaint.statusHistory.push({
       previousStatus,
       newStatus: input.status,
-      updatedBy: staffId,
+      updatedBy: staffMemberId,
       note,
     })
+    if (input.status === 'Resolved') {
+      complaint.resolvedBy = staffMemberId
+      complaint.resolvedAt = new Date()
+      complaint.isClosed = true
+    }
   }
 
   if (note) {
@@ -122,7 +219,7 @@ async function updateAssignedComplaint(staffId, complaintId, input) {
       : note
     complaint.resolutionNotesHistory.push({
       note,
-      addedBy: staffId,
+      addedBy: staffMemberId,
     })
   }
 
@@ -136,7 +233,7 @@ async function updateAssignedComplaint(staffId, complaintId, input) {
     const message = statusChanged
       ? `${complaint.title} is now ${complaint.status}.`
       : `The assigned staff added a note to ${complaint.title}.`
-    await insertNotificationBatch([
+    const notifications = [
       {
         recipient: complaint.submittedBy,
         title,
@@ -149,10 +246,26 @@ async function updateAssignedComplaint(staffId, complaintId, input) {
         message: `${message} Category: ${complaint.category}.`,
         relatedComplaint: complaint._id,
       })),
-    ])
+      {
+        recipient: complaint.assignedSupervisor,
+        title:
+          statusChanged && input.status === 'Resolved'
+            ? 'Team complaint resolved'
+            : title,
+        message:
+          statusChanged && input.status === 'Resolved'
+            ? `${complaint.title} was resolved by its assigned Staff Member.`
+            : message,
+        relatedComplaint: complaint._id,
+      },
+    ]
+    await insertNotificationBatch(notifications)
   } catch (error) {
     complaint.status = previousStatus
     complaint.resolutionNotes = previousNotes
+    complaint.resolvedBy = previousResolvedBy
+    complaint.resolvedAt = previousResolvedAt
+    complaint.isClosed = previousIsClosed
     complaint.statusHistory.splice(previousStatusHistoryLength)
     complaint.resolutionNotesHistory.splice(previousNotesHistoryLength)
     try {
@@ -163,7 +276,7 @@ async function updateAssignedComplaint(staffId, complaintId, input) {
     throw error
   }
 
-  return complaint
+  return toStaffComplaint(complaint)
 }
 
 function getStaffNotifications(staffId) {
@@ -185,5 +298,6 @@ module.exports = {
   getStaffNotifications,
   markAllStaffNotificationsRead,
   markStaffNotificationRead,
+  toStaffComplaint,
   updateAssignedComplaint,
 }

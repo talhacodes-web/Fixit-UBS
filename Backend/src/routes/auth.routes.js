@@ -13,6 +13,7 @@ const {
 const { requireAuth } = require('../middleware/auth.middleware')
 const verifyRequestOrigin = require('../middleware/requestOrigin.middleware')
 const validateRequest = require('../middleware/validation.middleware')
+const { userRoles } = require('../models/user.model')
 
 const router = express.Router()
 
@@ -49,6 +50,8 @@ router.post(
     body('studentId').optional().isString().trim().isLength({ max: 50 }),
     body('role').not().exists().withMessage('Public registration only supports Student accounts.'),
     body('assignedCategories').not().exists().withMessage('Staff categories are assigned by Admin.'),
+    body('teamId').not().exists().withMessage('Team assignments are managed by Admin.'),
+    body('supervisorId').not().exists().withMessage('Supervisor assignments are managed by Admin.'),
   ],
   validateRequest,
   registerStudent,
@@ -61,7 +64,7 @@ router.post(
   [
     body('email').isString().withMessage('Email is required.').bail().trim().isEmail().normalizeEmail(),
     body('password').isString().withMessage('Password is required.'),
-    body('role').isIn(['Student', 'Staff', 'Admin']).withMessage('Select a valid account role.'),
+    body('role').isIn(userRoles).withMessage('Select a valid account role.'),
   ],
   validateRequest,
   login,

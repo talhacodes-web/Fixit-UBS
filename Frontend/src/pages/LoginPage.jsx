@@ -6,6 +6,13 @@ import FormField from '../components/FormField'
 import AuthLayout from '../layouts/AuthLayout'
 import useAuth from '../hooks/useAuth'
 
+function getRoleHome(role) {
+  if (role === 'Admin') return '/admin'
+  if (role === 'Supervisor') return '/supervisor'
+  if (role === 'Staff Member') return '/staff'
+  return '/student'
+}
+
 export default function LoginPage() {
   const [form, setForm] = useState({ role: 'Student', email: '', password: '' })
   const [errors, setErrors] = useState({})
@@ -17,14 +24,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!checkingSession && currentUser) {
-      navigate(
-        currentUser.role === 'Admin'
-          ? '/admin'
-          : currentUser.role === 'Staff'
-            ? '/staff'
-            : '/student',
-        { replace: true },
-      )
+      navigate(getRoleHome(currentUser.role), { replace: true })
     }
   }, [checkingSession, currentUser, navigate])
 
@@ -49,13 +49,7 @@ export default function LoginPage() {
     setMessage('')
     try {
       const user = await login(form.email.trim(), form.password, form.role)
-      navigate(
-        user.role === 'Admin'
-          ? '/admin'
-          : user.role === 'Staff'
-            ? '/staff'
-            : '/student',
-      )
+      navigate(getRoleHome(user.role))
     } catch (error) {
       setMessage(error.message)
     } finally {
@@ -87,7 +81,8 @@ export default function LoginPage() {
             className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-white px-4 text-sm outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15"
           >
             <option>Student</option>
-            <option>Staff</option>
+            <option>Supervisor</option>
+            <option>Staff Member</option>
             <option>Admin</option>
           </select>
         </label>
@@ -104,7 +99,7 @@ export default function LoginPage() {
           error={errors.email}
         />
         <p className="-mt-2 text-xs leading-5 text-[#6B7280]">
-          Student accounts can register publicly. Staff and Admin accounts are created by an administrator.
+          Only Students can register publicly. Supervisor, Staff Member, and Admin accounts are managed by an administrator.
         </p>
         <div>
           <div className="relative">

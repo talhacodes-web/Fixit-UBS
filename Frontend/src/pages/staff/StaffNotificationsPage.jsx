@@ -6,6 +6,8 @@ import useNotifications from '../../hooks/useNotifications'
 
 export default function StaffNotificationsPage() {
   const { currentUser } = useAuth()
+  const roleRoot = currentUser.role === 'Supervisor' ? '/supervisor' : '/staff'
+  const teamLabel = currentUser.teamName || currentUser.category || 'your team'
   const {
     error,
     isLoading,
@@ -20,10 +22,10 @@ export default function StaffNotificationsPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-7">
-        <p className="text-sm font-semibold text-[#C62828]">Staff workspace</p>
+        <p className="text-sm font-semibold text-[#C62828]">{currentUser.role} workspace</p>
         <h1 className="mt-2 text-3xl font-bold text-[#1F2937]">Notifications</h1>
         <p className="mt-2 text-sm text-[#6B7280]">
-          Updates about complaints assigned to {currentUser.category || 'your team'}.
+          Updates about complaints for {teamLabel}.
         </p>
       </div>
       {error && (
@@ -56,7 +58,7 @@ export default function StaffNotificationsPage() {
                 )}
                 {notification.relatedComplaint?._id && (
                   <Link
-                    to={`/staff/complaints/${notification.relatedComplaint._id}`}
+                    to={`${roleRoot}/complaints/${notification.relatedComplaint._id}`}
                     className="text-xs font-semibold text-[#C62828]"
                   >
                     Review complaint

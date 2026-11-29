@@ -95,7 +95,7 @@ export default function ComplaintDetailsPage() {
               <span>{complaint.location || 'Location not provided'}</span>
             </div>
             <div className="flex gap-2 text-sm text-[#6B7280] sm:col-span-3">
-              <span className="font-semibold text-[#1F2937]">Assigned staff:</span>
+              <span className="font-semibold text-[#1F2937]">Assigned to:</span>
               <span>{complaint.assignedStaff}</span>
             </div>
           </div>

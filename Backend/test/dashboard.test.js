@@ -69,7 +69,7 @@ test('Student dashboard summarizes only the signed-in student complaints', async
   }
 })
 
-test('Staff dashboard summarizes only complaints assigned to that Staff account', async () => {
+test('Staff Member dashboard summarizes only complaints assigned to that account', async () => {
   const staffId = new mongoose.Types.ObjectId()
   const originalAggregate = Complaint.aggregate
   const originalFind = Complaint.find
@@ -88,8 +88,8 @@ test('Staff dashboard summarizes only complaints assigned to that Staff account'
 
   try {
     const dashboard = await getStaffDashboard(staffId)
-    assert.deepEqual(aggregateMatch, { assignedStaff: staffId })
-    assert.deepEqual(complaintFilter, { assignedStaff: staffId })
+    assert.deepEqual(aggregateMatch, { assignedStaffMember: staffId })
+    assert.deepEqual(complaintFilter, { assignedStaffMember: staffId })
     assert.equal(dashboard.totalComplaints, 2)
     assert.equal(dashboard.complaintsByStatus['In Progress'], 2)
     assert.equal(dashboard.unreadNotifications, 1)

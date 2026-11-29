@@ -1,3 +1,5 @@
+
+
 const cookieParser = require('cookie-parser')
 const cors = require('cors')
 const express = require('express')
@@ -10,6 +12,7 @@ const adminRoutes = require('./routes/admin.routes')
 const complaintRoutes = require('./routes/complaint.routes')
 const notificationRoutes = require('./routes/notification.routes')
 const staffRoutes = require('./routes/staff.routes')
+const supervisorRoutes = require('./routes/supervisor.routes')
 
 const app = express()
 
@@ -35,6 +38,7 @@ app.use('/api/admin', adminRoutes)
 app.use('/api/complaints', complaintRoutes)
 app.use('/api/notifications', notificationRoutes)
 app.use('/api/staff', staffRoutes)
+app.use('/api/supervisor', supervisorRoutes)
 
 app.get('/api/health', (req, res) => {
   const databaseConnected = mongoose.connection.readyState === 1

@@ -1,6 +1,9 @@
 const dotenv = require('dotenv')
+const path = require('node:path')
 
-dotenv.config()
+dotenv.config({
+  path: path.resolve(__dirname, '../../.env'),
+})
 
 const nodeEnv = process.env.NODE_ENV || 'development'
 const port = Number(process.env.PORT || 3000)

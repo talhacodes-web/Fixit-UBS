@@ -17,7 +17,7 @@ const verifyRequestOrigin = require('../middleware/requestOrigin.middleware')
 const validateRequest = require('../middleware/validation.middleware')
 
 const router = express.Router()
-const requireStaff = [requireAuth, authorizeRoles('Staff')]
+const requireStaff = [requireAuth, authorizeRoles('Staff Member')]
 const validComplaintId = param('complaintId')
   .isMongoId()
   .withMessage('Complaint ID is invalid.')
@@ -43,7 +43,7 @@ router.patch(
     body('status')
       .optional()
       .isIn(['Pending', 'In Progress', 'Resolved'])
-      .withMessage('Staff may use Pending, In Progress, or Resolved.'),
+      .withMessage('Staff Members may set Pending, In Progress, or Resolved.'),
     body('resolutionNotes')
       .optional()
       .isString()
@@ -52,7 +52,17 @@ router.patch(
       .trim()
       .isLength({ min: 1, max: 2000 }),
     body().custom((_, { req }) => {
-      if (req.body.status === undefined && req.body.resolutionNotes === undefined) {
+      const allowedFields = ['status', 'resolutionNotes']
+        const requestBody = req.body || {}
+      if (
+          Object.keys(requestBody).some((field) => !allowedFields.includes(field))
+      ) {
+        throw new Error('Request contains unsupported Staff Member fields.')
+      }
+        if (
+          requestBody.status === undefined &&
+          requestBody.resolutionNotes === undefined
+        ) {
         throw new Error('Provide a status change or resolution note.')
       }
       return true

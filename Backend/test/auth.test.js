@@ -74,6 +74,25 @@ test('authorization middleware allows matching roles and denies other roles', ()
     () => assert.fail('Unexpected authorization'),
   )
   assert.equal(deniedResponse.statusCode, 403)
+
+  for (const role of ['Supervisor', 'Staff Member']) {
+    let roleAccepted = false
+    authorizeRoles(role)(
+      { user: { role } },
+      {
+        status(code) {
+          this.statusCode = code
+          return this
+        },
+        json(body) {
+          this.body = body
+          return this
+        },
+      },
+      () => { roleAccepted = true },
+    )
+    assert.equal(roleAccepted, true)
+  }
 })
 
 test('auth cookie is HTTP-only and same-site in development', () => {
@@ -108,4 +127,34 @@ test('auth routes reject unauthenticated requests and public role escalation', a
   })
   assert.equal(registration.status, 400)
   assert.match((await registration.json()).message, /Validation failed/)
+
+  const teamAssignmentRegistration = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost:5173',
+    },
+    body: JSON.stringify({
+      name: 'Attempted Team Assignment',
+      email: 'attempted-team@example.test',
+      password: 'a-secure-demo-password',
+      teamId: 'electrical',
+      supervisorId: '507f1f77bcf86cd799439011',
+    }),
+  })
+  assert.equal(teamAssignmentRegistration.status, 400)
+
+  const unsupportedRoleLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost:5173',
+    },
+    body: JSON.stringify({
+      email: 'member@example.test',
+      password: 'a-secure-demo-password',
+      role: 'Team Manager',
+    }),
+  })
+  assert.equal(unsupportedRoleLogin.status, 400)
 })

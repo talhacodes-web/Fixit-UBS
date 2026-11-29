@@ -76,7 +76,22 @@ const assignmentHistorySchema = new mongoose.Schema(
     newStaff: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+    },
+    previousSupervisor: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    newSupervisor: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    previousStaffMember: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    newStaffMember: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
     },
     changedBy: {
       type: mongoose.Schema.Types.ObjectId,
@@ -147,7 +162,16 @@ const complaintSchema = new mongoose.Schema(
     assignedStaff: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      index: true,
+    },
+    assignedSupervisor: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      index: true,
+    },
+    assignedStaffMember: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
       index: true,
     },
     status: {
@@ -182,6 +206,20 @@ const complaintSchema = new mongoose.Schema(
       type: [resolutionNoteSchema],
       default: [],
     },
+    resolvedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: undefined,
+    },
+    resolvedAt: {
+      type: Date,
+      default: undefined,
+    },
+    isClosed: {
+      type: Boolean,
+      default: false,
+      required: true,
+    },
     statusHistory: {
       type: [statusHistorySchema],
       default: [],
@@ -194,8 +232,16 @@ const complaintSchema = new mongoose.Schema(
   { timestamps: true },
 )
 
+complaintSchema.pre('validate', function syncClosedState() {
+  if (this.isNew || this.isModified('status')) {
+    this.isClosed = this.status === 'Resolved'
+  }
+})
+
 complaintSchema.index({ submittedBy: 1, createdAt: -1 })
 complaintSchema.index({ assignedStaff: 1, status: 1, createdAt: -1 })
+complaintSchema.index({ assignedSupervisor: 1, status: 1, createdAt: -1 })
+complaintSchema.index({ assignedStaffMember: 1, status: 1, createdAt: -1 })
 complaintSchema.index({ category: 1, createdAt: -1 })
 
 module.exports =

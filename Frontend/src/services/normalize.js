@@ -1,3 +1,17 @@
+const teamDetailsById = {
+  sanitary: { name: 'Sanitary Team', category: 'Bathroom / Cleanliness' },
+  electrical: { name: 'Electrical Team', category: 'Electrical Problems' },
+  'furniture-maintenance': {
+    name: 'Furniture / Maintenance Team',
+    category: 'Furniture Problems',
+  },
+  it: { name: 'IT Team', category: 'Internet / Computer Issues' },
+  infrastructure: {
+    name: 'Infrastructure Team',
+    category: 'Classroom Infrastructure',
+  },
+}
+
 export function formatDate(value, options = {}) {
   if (!value) return 'Date unavailable'
   const date = new Date(value)
@@ -26,11 +40,13 @@ export function formatDateTime(value) {
 export function normalizeUser(user) {
   if (!user) return null
   const assignedCategories = user.assignedCategories || []
+  const teamDetails = teamDetailsById[user.teamId]
   return {
     ...user,
     id: user._id || user.id,
     active: user.isActive ?? user.active ?? true,
-    category: assignedCategories.join(', '),
+    category: assignedCategories.join(', ') || teamDetails?.category || '',
+    teamName: teamDetails?.name || '',
   }
 }
 
@@ -59,8 +75,20 @@ export function normalizeComplaint(complaint) {
     complaint.assignedStaff && typeof complaint.assignedStaff === 'object'
       ? complaint.assignedStaff
       : null
+  const assignedSupervisor =
+    complaint.assignedSupervisor &&
+    typeof complaint.assignedSupervisor === 'object'
+      ? complaint.assignedSupervisor
+      : null
+  const assignedStaffMember =
+    complaint.assignedStaffMember &&
+    typeof complaint.assignedStaffMember === 'object'
+      ? complaint.assignedStaffMember
+      : null
   const submittedAt = complaint.createdAt || complaint.submittedAt
   const id = complaint._id || complaint.id
+  const assignedTeamMember =
+    assignedStaffMember || assignedStaff || assignedSupervisor
 
   return {
     ...complaint,
@@ -72,10 +100,27 @@ export function normalizeComplaint(complaint) {
     studentId:
       submittedBy?.studentId || submittedBy?._id || complaint.studentId || '',
     studentEmail: submittedBy?.email || complaint.studentEmail || '',
-    assignedStaff: assignedStaff?.name || complaint.assignedStaffName || 'Unassigned',
-    assignedStaffId: assignedStaff?._id || complaint.assignedStaffId || '',
+    assignedStaff:
+      assignedTeamMember?.name || complaint.assignedStaffName || 'Unassigned',
+    assignedStaffId:
+      assignedStaffMember?._id ||
+      assignedStaff?._id ||
+      complaint.assignedStaffId ||
+      '',
     assignedStaffEmail: assignedStaff?.email || complaint.assignedStaffEmail || '',
     assignedStaffAccount: assignedStaff,
+    assignedSupervisorId:
+      assignedSupervisor?._id ||
+      (typeof complaint.assignedSupervisor === 'string'
+        ? complaint.assignedSupervisor
+        : ''),
+    assignedSupervisorAccount: assignedSupervisor,
+    assignedStaffMemberId:
+      assignedStaffMember?._id ||
+      (typeof complaint.assignedStaffMember === 'string'
+        ? complaint.assignedStaffMember
+        : ''),
+    assignedStaffMemberAccount: assignedStaffMember,
     statusTone:
       {
         Pending: 'amber',
