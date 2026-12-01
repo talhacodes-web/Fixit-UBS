@@ -47,11 +47,13 @@ async function resetStaffPassword(emailInput) {
 }
 
 if (require.main === module) {
-  resetStaffPassword(process.argv[2]).catch((error) => {
-    const code = error.code ? ` (${error.code})` : ''
-    console.error(`Staff password reset failed (${error.name}${code}).`)
-    process.exitCode = 1
-  })
+  resetStaffPassword(process.argv[2]).catch ((error) => {
+  console.error('Staff password reset failed:')
+  console.error(error)
+  console.error(error.stack)
+  process.exitCode = 1
+})
+
 }
 
 module.exports = { resetStaffPassword }

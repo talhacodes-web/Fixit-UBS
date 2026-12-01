@@ -73,6 +73,13 @@ export default function Navbar() {
             <Link
               to="/login"
               onClick={() => setOpen(false)}
+              className="rounded-lg px-3 py-3 text-sm font-medium text-[#1F2937] hover:bg-[#FFF1F1]"
+            >
+              Log in
+            </Link>
+            <Link
+              to="/login"
+              onClick={() => setOpen(false)}
               className="mt-2"
             >
               <Button className="w-full">

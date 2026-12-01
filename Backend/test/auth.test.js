@@ -9,6 +9,7 @@ const {
   setAuthCookie,
 } = require('../src/middleware/auth.middleware')
 const { hashPassword, verifyPassword } = require('../src/utils/password.util')
+const isAuthorizedStudentEmail = require('../src/validators/studentEmail.validator')
 
 let server
 let baseUrl
@@ -30,6 +31,27 @@ test('password utility hashes and verifies passwords', async () => {
   assert.notEqual(hash, 'a-secure-demo-password')
   assert.equal(await verifyPassword('a-secure-demo-password', hash), true)
   assert.equal(await verifyPassword('not-the-password', hash), false)
+})
+
+test('student email validation accepts authorized UVAS programs and suffixes only', () => {
+  for (const email of [
+    '2024-cs@uvas.edu.pk',
+    '2024-cse@uvas.edu.pk',
+    '2024-bba@uvas.edu.pk',
+    '2024-bbae@uvas.edu.pk',
+    '2024-cs-123@uvas.edu.pk',
+  ]) {
+    assert.equal(isAuthorizedStudentEmail(email), true, email)
+  }
+
+  for (const email of [
+    '2024-arts-123@uvas.edu.pk',
+    '1999-cs@uvas.edu.pk',
+    '2024-cs-abc@uvas.edu.pk',
+    '2024-cs-123@example.com',
+  ]) {
+    assert.equal(isAuthorizedStudentEmail(email), false, email)
+  }
 })
 
 test('issued access token carries user identity and role', () => {
@@ -127,6 +149,27 @@ test('auth routes reject unauthenticated requests and public role escalation', a
   })
   assert.equal(registration.status, 400)
   assert.match((await registration.json()).message, /Validation failed/)
+
+  const unauthorizedStudentEmail = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost:5173',
+    },
+    body: JSON.stringify({
+      name: 'Unauthorized Email',
+      email: '2024-cs-123@example.com',
+      password: 'a-secure-demo-password',
+    }),
+  })
+  assert.equal(unauthorizedStudentEmail.status, 400)
+  const unauthorizedEmailResponse = await unauthorizedStudentEmail.json()
+  assert.equal(
+    unauthorizedEmailResponse.errors.some(({ message }) =>
+      /authorized UVAS student email/.test(message),
+    ),
+    true,
+  )
 
   const teamAssignmentRegistration = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',

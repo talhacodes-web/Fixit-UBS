@@ -2,6 +2,7 @@ const express = require('express')
 const rateLimit = require('express-rate-limit')
 const { body } = require('express-validator')
 const validatePassword = require('../validators/password.validator')
+const isAuthorizedStudentEmail = require('../validators/studentEmail.validator')
 const {
   changePassword,
   getCurrentUser,
@@ -45,7 +46,17 @@ router.post(
   registrationLimiter,
   [
     body('name').isString().withMessage('Name is required.').bail().trim().isLength({ min: 2, max: 100 }),
-    body('email').isString().withMessage('Email is required.').bail().trim().isEmail().normalizeEmail(),
+    body('email')
+      .isString()
+      .withMessage('Email is required.')
+      .bail()
+      .trim()
+      .isEmail()
+      .withMessage('Enter a valid email address.')
+      .bail()
+      .normalizeEmail()
+      .custom(isAuthorizedStudentEmail)
+      .withMessage('Use your authorized UVAS student email (20xx-cs/cse/bba/bbae@uvas.edu.pk).'),
     validatePassword('password'),
     body('studentId').optional().isString().trim().isLength({ max: 50 }),
     body('role').not().exists().withMessage('Public registration only supports Student accounts.'),

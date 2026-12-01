@@ -15,9 +15,9 @@ export default function Footer() {
         <div>
           <h3 className="font-semibold">Explore</h3>
           <div className="mt-4 flex flex-col gap-3 text-sm text-slate-300">
-            <a href="/#features">Features</a>
-            <a href="/#how-it-works">How It Works</a>
-            <a href="/#about">About</a>
+            <Link to="/#features">Features</Link>
+            <Link to="/#how-it-works">How It Works</Link>
+            <Link to="/#about">About</Link>
           </div>
         </div>
         <div>

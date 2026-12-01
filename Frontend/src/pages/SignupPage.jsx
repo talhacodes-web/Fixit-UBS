@@ -28,8 +28,13 @@ export default function SignupPage() {
     if (!form.name.trim()) nextErrors.name = 'Full name is required.'
     if (!form.email) {
       nextErrors.email = 'Email is required.'
-    } else if (!/^\S+@\S+\.\S+$/.test(form.email)) {
-      nextErrors.email = 'Enter a valid email address.'
+    } else if (
+      !/^20\d{2}-(?:cs|cse|bba|bbae)(?:-\d+)?@uvas\.edu\.pk$/i.test(
+        form.email.trim(),
+      )
+    ) {
+      nextErrors.email =
+        'Use your UVAS student email, such as 2024-cs-123@uvas.edu.pk.'
     }
     if (form.password.length < 8) {
       nextErrors.password = 'Password must be at least 8 characters.'
@@ -83,10 +88,10 @@ export default function SignupPage() {
         />
         <FormField
           id="signup-email"
-          label="Student or university email"
+          label="UVAS student email"
           type="email"
           autoComplete="email"
-          placeholder="you@university.edu"
+          placeholder="2024-cs-123@uvas.edu.pk"
           value={form.email}
           onChange={(event) => setForm({ ...form, email: event.target.value })}
           error={errors.email}

@@ -1,5 +1,6 @@
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import DashboardPreview from '../components/DashboardPreview'
 import Footer from '../components/Footer'
 import Navbar from '../components/Navbar'
@@ -31,6 +32,20 @@ const steps = [
 ]
 
 export default function LandingPage() {
+  const location = useLocation()
+
+  useEffect(() => {
+    if (location.pathname !== '/') return
+
+    if (!location.hash) {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+
+    const section = document.getElementById(location.hash.slice(1))
+    section?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [location.hash, location.key, location.pathname])
+
   return (
     <>
       <Navbar />
