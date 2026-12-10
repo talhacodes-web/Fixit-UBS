@@ -11,15 +11,7 @@ function errorHandler(error, req, res, next) {
       ? 'Internal server error.'
       : error.message
 
-  if (process.env.NODE_ENV === 'production') {
-    console.error('Request failed.', {
-      name: error.name,
-      code: error.code,
-      statusCode,
-      method: req.method,
-      path: req.path,
-    })
-  } else {
+  if (process.env.NODE_ENV !== 'production') {
     console.error(error)
   }
 

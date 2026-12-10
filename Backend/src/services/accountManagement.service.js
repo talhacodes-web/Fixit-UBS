@@ -229,7 +229,7 @@ async function createManagedAccount(input) {
 }
 
 async function updateManagedAccount(accountId, input) {
-  const account = await User.findById(accountId).select('+sessionVersion')
+  const account = await User.findById(accountId)
   if (!account) throw createHttpError(404, 'User account was not found.')
   if (account.role === 'Admin') throw createHttpError(403, 'Admin accounts cannot be changed through ordinary account management.')
 
@@ -360,7 +360,7 @@ async function deleteDepartment(departmentId) {
 }
 
 async function deleteManagedAccount(accountId) {
-  const account = await User.findById(accountId).select('+sessionVersion')
+  const account = await User.findById(accountId)
   if (!account) throw createHttpError(404, 'User account was not found.')
   if (account.role === 'Admin') throw createHttpError(403, 'Admin accounts cannot be deleted.')
   if (account.role === 'Supervisor') {

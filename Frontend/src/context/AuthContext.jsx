@@ -9,9 +9,6 @@ export function AuthProvider({ children }) {
   const [authError, setAuthError] = useState('')
 
   useEffect(() => {
-    const clearExpiredSession = () => setCurrentUser(null)
-    window.addEventListener('fixit:session-expired', clearExpiredSession)
-
     let active = true
     apiRequest('/auth/me')
       .then(({ user }) => {
@@ -26,7 +23,6 @@ export function AuthProvider({ children }) {
 
     return () => {
       active = false
-      window.removeEventListener('fixit:session-expired', clearExpiredSession)
     }
   }, [])
 

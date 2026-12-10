@@ -26,14 +26,10 @@ async function startServer() {
   process.once('SIGTERM', () => shutdown('SIGTERM'))
 }
 
-if (require.main === module && !process.env.VERCEL) {
-  startServer().catch((error) => {
-    const code = error.code ? ` (${error.code})` : ''
-    console.error(
-      `Backend startup failed: ${error.name}${code}. Check required environment settings and MongoDB availability.`,
-    )
-    process.exitCode = 1
-  })
-}
-
-module.exports = app
+startServer().catch((error) => {
+  const code = error.code ? ` (${error.code})` : ''
+  console.error(
+    `Backend startup failed: ${error.name}${code}. Check required environment settings and MongoDB availability.`,
+  )
+  process.exitCode = 1
+})
