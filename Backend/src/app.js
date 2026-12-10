@@ -21,12 +21,7 @@ app.use(
   cors({
     credentials: true,
     origin(origin, callback) {
-      if (!origin || clientOrigins.includes(origin)) {
-        callback(null, true)
-        return
-      }
-
-      callback(new Error('Origin is not allowed by CORS.'))
+      callback(null, !origin || clientOrigins.includes(origin))
     },
   }),
 )

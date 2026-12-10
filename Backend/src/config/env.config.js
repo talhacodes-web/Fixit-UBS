@@ -50,9 +50,9 @@ if (!process.env.JWT_SECRET && process.env.jwt_secret) {
 
 const defaultClientOrigins =
   nodeEnv === 'production'
-    ? ''
+    ? 'https://fixit-ubs.vercel.app'
     : 'http://localhost:5173,http://127.0.0.1:5173'
-const clientOrigins = (process.env.CLIENT_URL || defaultClientOrigins)
+const configuredClientOrigins = (process.env.CLIENT_URL || defaultClientOrigins)
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean)
@@ -64,16 +64,14 @@ const clientOrigins = (process.env.CLIENT_URL || defaultClientOrigins)
     }
   })
 
-if (!clientOrigins.length) {
-  throw new Error('CLIENT_URL is required in production.')
-}
-
-if (
-  nodeEnv === 'production' &&
-  clientOrigins.some((origin) => new URL(origin).protocol !== 'https:')
-) {
-  throw new Error('CLIENT_URL origins must use HTTPS in production.')
-}
+const clientOrigins = Array.from(
+  new Set([
+    'https://fixit-ubs.vercel.app',
+    ...configuredClientOrigins.filter(
+      (origin) => nodeEnv !== 'production' || new URL(origin).protocol === 'https:',
+    ),
+  ]),
+)
 
 module.exports = Object.freeze({
   clientOrigins,
