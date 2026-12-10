@@ -25,6 +25,8 @@ app.use(cors({
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization"]
 }));
+app.use(cors(corsOptions));
+app.options(/.*/, cors(corsOptions));
 if (process.env.VERCEL) {
   app.use(async (req, res, next) => {
     try {
