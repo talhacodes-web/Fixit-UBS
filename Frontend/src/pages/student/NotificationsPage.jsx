@@ -1,6 +1,8 @@
 import { Bell, CheckCheck, Circle } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import ActionFeedback from '../../components/ActionFeedback'
 import LoadingState from '../../components/LoadingState'
+import useActionFeedback from '../../hooks/useActionFeedback'
 import useNotifications from '../../hooks/useNotifications'
 
 export default function NotificationsPage() {
@@ -12,6 +14,29 @@ export default function NotificationsPage() {
     markAllAsRead,
     markAsRead,
   } = useNotifications()
+  const { clearFeedback, feedbacks, showError, showSuccess } =
+    useActionFeedback()
+
+  async function markAll() {
+    clearFeedback('all')
+    try {
+      await markAllAsRead()
+      showSuccess('all', 'All notifications marked as read.')
+    } catch (requestError) {
+      showError('all', requestError.message)
+    }
+  }
+
+  async function markOne(notificationId) {
+    const feedbackKey = `notification-${notificationId}`
+    clearFeedback(feedbackKey)
+    try {
+      await markAsRead(notificationId)
+      showSuccess(feedbackKey, 'Notification marked as read.')
+    } catch (requestError) {
+      showError(feedbackKey, requestError.message)
+    }
+  }
 
   if (isLoading && !notifications.length) {
     return <LoadingState label="Loading notifications…" />
@@ -29,14 +54,17 @@ export default function NotificationsPage() {
             Stay up to date with your complaint activity.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => markAllAsRead().catch(() => {})}
-          disabled={!unreadCount}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-[#C62828] disabled:cursor-not-allowed disabled:text-[#9CA3AF]"
-        >
-          <CheckCheck size={17} /> Mark all as read
-        </button>
+        <div className="sm:min-w-56">
+          <button
+            type="button"
+            onClick={markAll}
+            disabled={!unreadCount}
+            className="inline-flex items-center gap-2 text-sm font-semibold text-[#C62828] disabled:cursor-not-allowed disabled:text-[#9CA3AF]"
+          >
+            <CheckCheck size={17} /> Mark all as read
+          </button>
+          <ActionFeedback feedback={feedbacks.all} />
+        </div>
       </div>
 
       {error && (
@@ -73,12 +101,13 @@ export default function NotificationsPage() {
               {!notification.read && (
                 <button
                   type="button"
-                  onClick={() => markAsRead(notification.id).catch(() => {})}
+                  onClick={() => markOne(notification.id)}
                   className="mt-3 text-xs font-semibold text-[#C62828] hover:text-[#A61B1B]"
                 >
                   Mark as read
                 </button>
               )}
+              <ActionFeedback feedback={feedbacks[`notification-${notification.id}`]} />
               {notification.relatedComplaint?._id && (
                 <Link
                   to={`/student/complaints/${notification.relatedComplaint._id}`}

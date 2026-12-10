@@ -54,9 +54,10 @@ function toStaffComplaint(complaint) {
     status,
     priority,
     location,
-    attachments: (attachments || []).map(({ mimeType, size }) => ({
+    attachments: (attachments || []).map(({ mimeType, size, url }) => ({
       mimeType,
       size,
+      ...(url ? { url } : {}),
     })),
     resolutionNotes,
     resolutionNotesHistory: (resolutionNotesHistory || []).map(

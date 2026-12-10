@@ -1,5 +1,6 @@
 const Complaint = require('../models/complaint.model')
 const User = require('../models/user.model')
+const Department = require('../models/department.model')
 const {
   getActiveAdminIds,
   getRecipientNotificationSummary,
@@ -25,13 +26,26 @@ function getCategoriesForTeam(teamId) {
 }
 
 function getSupervisorComplaintFilter(supervisor) {
+  if (supervisor.role !== 'Supervisor') {
+    throw createHttpError(403, 'Supervisor team assignment is unavailable.')
+  }
+
   const categories = getCategoriesForTeam(supervisor.teamId)
-  if (supervisor.role !== 'Supervisor' || !categories.length) {
+  const departmentFilters = []
+  if (supervisor.department) {
+    departmentFilters.push({ department: supervisor.department })
+  }
+  if (categories.length) {
+    departmentFilters.push({ category: { $in: categories } })
+  }
+  if (!departmentFilters.length) {
     throw createHttpError(403, 'Supervisor team assignment is unavailable.')
   }
   return {
     assignedSupervisor: supervisor._id,
-    category: { $in: categories },
+    ...(departmentFilters.length === 1
+      ? departmentFilters[0]
+      : { $or: departmentFilters }),
   }
 }
 
@@ -40,6 +54,8 @@ function populateComplaint(query) {
     .populate('submittedBy', 'name email studentId')
     .populate('assignedSupervisor', 'name email teamId')
     .populate('assignedStaffMember', 'name email teamId isActive')
+    .populate('department', 'name code')
+    .populate('subcategory', 'name')
     .populate('resolvedBy', 'name role')
     .populate('statusHistory.updatedBy', 'name role')
     .populate('resolutionNotesHistory.addedBy', 'name role')
@@ -85,6 +101,7 @@ async function getSupervisorDashboard(supervisor) {
     workloadRows,
     recentComplaints,
     notificationSummary,
+    department,
   ] = await Promise.all([
     Complaint.aggregate([
       { $match: complaintFilter },
@@ -94,7 +111,6 @@ async function getSupervisorDashboard(supervisor) {
     Complaint.countDocuments(assignedFilter),
     User.find({
       role: 'Staff Member',
-      teamId: supervisor.teamId,
       supervisorId: supervisor._id,
     })
       .select('name email teamId supervisorId isActive')
@@ -122,6 +138,9 @@ async function getSupervisorDashboard(supervisor) {
       Complaint.find(complaintFilter).sort({ createdAt: -1 }).limit(10),
     ),
     getRecipientNotificationSummary(supervisor._id),
+    supervisor.department
+      ? Department.findById(supervisor.department).select('name').lean()
+      : Promise.resolve(null),
   ])
   const complaintsByStatus = Object.fromEntries(
     complaintStatuses.map((status) => [status, 0]),
@@ -131,11 +150,14 @@ async function getSupervisorDashboard(supervisor) {
   const workloadByMember = new Map(
     workloadRows.map(({ _id, ...workload }) => [String(_id), workload]),
   )
-  const team = getTeamForCategory(getCategoriesForTeam(supervisor.teamId)[0])
+  const legacyCategories = getCategoriesForTeam(supervisor.teamId)
+  const legacyTeam = legacyCategories.length
+    ? getTeamForCategory(legacyCategories[0])
+    : null
 
   return {
     teamId: supervisor.teamId,
-    teamName: team.name,
+    teamName: department?.name || legacyTeam?.name || 'Team',
     totalComplaints: Object.values(complaintsByStatus).reduce(
       (total, count) => total + count,
       0,
@@ -175,7 +197,6 @@ async function assignTeamComplaint(supervisor, complaintId, input) {
   const staffMember = await User.findOne({
     _id: input.staffMemberId,
     role: 'Staff Member',
-    teamId: supervisor.teamId,
     supervisorId: supervisor._id,
     isActive: true,
   }).select('_id name email teamId')
@@ -225,7 +246,7 @@ async function assignTeamComplaint(supervisor, complaintId, input) {
         title: previousStaffMember
           ? 'Team complaint reassigned'
           : 'Team complaint assigned',
-        message: `${complaint.title} was assigned within the ${getTeamForCategory(complaint.category).name}.`,
+        message: `${complaint.title} was assigned within your team.`,
         relatedComplaint: complaint._id,
       })),
     )

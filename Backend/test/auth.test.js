@@ -3,7 +3,9 @@ const { after, before, test } = require('node:test')
 const jwt = require('jsonwebtoken')
 const app = require('../src/app')
 const { jwtSecret } = require('../src/config/env.config')
+const User = require('../src/models/user.model')
 const {
+  AUTH_COOKIE_NAME,
   authorizeRoles,
   issueAccessToken,
   setAuthCookie,
@@ -130,7 +132,7 @@ test('auth cookie is HTTP-only and same-site in development', () => {
   assert.equal(response.cookieData.options.secure, false)
 })
 
-test('auth routes reject unauthenticated requests and public role escalation', async () => {
+test('auth routes reject unauthenticated requests and public registration', async () => {
   const currentUser = await fetch(`${baseUrl}/api/auth/me`)
   assert.equal(currentUser.status, 401)
 
@@ -140,52 +142,9 @@ test('auth routes reject unauthenticated requests and public role escalation', a
       'content-type': 'application/json',
       origin: 'http://localhost:5173',
     },
-    body: JSON.stringify({
-      name: 'Attempted Admin',
-      email: 'attempted-admin@example.test',
-      password: 'a-secure-demo-password',
-      role: 'Admin',
-    }),
+    body: JSON.stringify({}),
   })
-  assert.equal(registration.status, 400)
-  assert.match((await registration.json()).message, /Validation failed/)
-
-  const unauthorizedStudentEmail = await fetch(`${baseUrl}/api/auth/register`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      origin: 'http://localhost:5173',
-    },
-    body: JSON.stringify({
-      name: 'Unauthorized Email',
-      email: '2024-cs-123@example.com',
-      password: 'a-secure-demo-password',
-    }),
-  })
-  assert.equal(unauthorizedStudentEmail.status, 400)
-  const unauthorizedEmailResponse = await unauthorizedStudentEmail.json()
-  assert.equal(
-    unauthorizedEmailResponse.errors.some(({ message }) =>
-      /authorized UVAS student email/.test(message),
-    ),
-    true,
-  )
-
-  const teamAssignmentRegistration = await fetch(`${baseUrl}/api/auth/register`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      origin: 'http://localhost:5173',
-    },
-    body: JSON.stringify({
-      name: 'Attempted Team Assignment',
-      email: 'attempted-team@example.test',
-      password: 'a-secure-demo-password',
-      teamId: 'electrical',
-      supervisorId: '507f1f77bcf86cd799439011',
-    }),
-  })
-  assert.equal(teamAssignmentRegistration.status, 400)
+  assert.equal(registration.status, 404)
 
   const unsupportedRoleLogin = await fetch(`${baseUrl}/api/auth/login`, {
     method: 'POST',
@@ -200,4 +159,49 @@ test('auth routes reject unauthenticated requests and public role escalation', a
     }),
   })
   assert.equal(unsupportedRoleLogin.status, 400)
+})
+
+test('complaint submission rejects missing and invalid priorities', async () => {
+  const studentId = '507f1f77bcf86cd799439011'
+  const token = issueAccessToken({ id: studentId, role: 'Student' })
+  const originalFindById = User.findById
+  User.findById = () => ({
+    select: async () => ({
+      _id: studentId,
+      role: 'Student',
+      isActive: true,
+      sessionVersion: 0,
+    }),
+  })
+
+  try {
+    for (const priority of [undefined, 'Urgent']) {
+      const response = await fetch(`${baseUrl}/api/complaints`, {
+        method: 'POST',
+        headers: {
+          cookie: `${AUTH_COOKIE_NAME}=${token}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          description: 'The power outlet sparks when equipment is connected to it.',
+          subcategoryId: '507f1f77bcf86cd799439012',
+          location: 'Room 14',
+          ...(priority ? { priority } : {}),
+        }),
+      })
+      const payload = await response.json()
+
+      assert.equal(response.status, 400)
+      assert.equal(
+        payload.errors.some(({ field }) => field === 'priority'),
+        true,
+      )
+      assert.equal(
+        payload.errors.some(({ field }) => field === 'title'),
+        false,
+      )
+    }
+  } finally {
+    User.findById = originalFindById
+  }
 })

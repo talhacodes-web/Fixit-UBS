@@ -2,6 +2,7 @@ const assert = require('node:assert/strict')
 const test = require('node:test')
 const mongoose = require('mongoose')
 const Complaint = require('../src/models/complaint.model')
+const Department = require('../src/models/department.model')
 const Notification = require('../src/models/notification.model')
 const User = require('../src/models/user.model')
 const {
@@ -71,6 +72,31 @@ test('Supervisor complaint list is scoped to the logged-in Supervisor and team',
   }
 })
 
+test('Supervisor complaint list supports department-routed complaints', async () => {
+  const supervisorId = new mongoose.Types.ObjectId()
+  const departmentId = new mongoose.Types.ObjectId()
+  const originalFind = Complaint.find
+  let filter
+  Complaint.find = (query) => {
+    filter = query
+    return createQuery([])
+  }
+
+  try {
+    await getSupervisorComplaints({
+      _id: supervisorId,
+      role: 'Supervisor',
+      department: departmentId,
+    })
+    assert.deepEqual(filter, {
+      assignedSupervisor: supervisorId,
+      department: departmentId,
+    })
+  } finally {
+    Complaint.find = originalFind
+  }
+})
+
 test('Supervisor dashboard reports team counts and only its four members', async () => {
   const supervisorId = new mongoose.Types.ObjectId()
   const memberIds = Array.from(
@@ -126,7 +152,6 @@ test('Supervisor dashboard reports team counts and only its four members', async
     })
     assert.deepEqual(memberFilter, {
       role: 'Staff Member',
-      teamId: 'electrical',
       supervisorId,
     })
     assert.equal(dashboard.teamName, 'Electrical Team')
@@ -142,6 +167,58 @@ test('Supervisor dashboard reports team counts and only its four members', async
     Complaint.find = originalFind
     User.find = originalUserFind
     Notification.countDocuments = originalNotificationCount
+  }
+})
+
+test('Department-based Supervisor dashboard includes its complaints and members', async () => {
+  const supervisorId = new mongoose.Types.ObjectId()
+  const departmentId = new mongoose.Types.ObjectId()
+  const originalAggregate = Complaint.aggregate
+  const originalCountDocuments = Complaint.countDocuments
+  const originalComplaintFind = Complaint.find
+  const originalUserFind = User.find
+  const originalNotificationCount = Notification.countDocuments
+  const originalDepartmentFindById = Department.findById
+  let memberFilter
+
+  Complaint.aggregate = async (pipeline) => {
+    const filter = pipeline[0].$match
+    assert.equal(String(filter.assignedSupervisor), String(supervisorId))
+    assert.equal(String(filter.department), String(departmentId))
+    return []
+  }
+  Complaint.countDocuments = async () => 0
+  Complaint.find = () => createQuery([])
+  User.find = (filter) => {
+    memberFilter = filter
+    return createQuery([])
+  }
+  Notification.countDocuments = async () => 0
+  Department.findById = () => ({
+    select() {
+      return this
+    },
+    lean: async () => ({ name: 'Student Affairs' }),
+  })
+
+  try {
+    const dashboard = await getSupervisorDashboard({
+      _id: supervisorId,
+      role: 'Supervisor',
+      department: departmentId,
+    })
+    assert.equal(dashboard.teamName, 'Student Affairs')
+    assert.deepEqual(memberFilter, {
+      role: 'Staff Member',
+      supervisorId,
+    })
+  } finally {
+    Complaint.aggregate = originalAggregate
+    Complaint.countDocuments = originalCountDocuments
+    Complaint.find = originalComplaintFind
+    User.find = originalUserFind
+    Notification.countDocuments = originalNotificationCount
+    Department.findById = originalDepartmentFindById
   }
 })
 
@@ -202,7 +279,6 @@ test('Supervisor assigns and reassigns only to an active member of their team', 
     assert.deepEqual(staffFilter, {
       _id: String(staffMemberId),
       role: 'Staff Member',
-      teamId: 'electrical',
       supervisorId,
       isActive: true,
     })

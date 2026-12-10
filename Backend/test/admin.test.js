@@ -6,12 +6,14 @@ const Complaint = require('../src/models/complaint.model')
 const Notification = require('../src/models/notification.model')
 const User = require('../src/models/user.model')
 const {
+  AUTH_COOKIE_NAME,
+  issueAccessToken,
+} = require('../src/middleware/auth.middleware')
+const {
   createTeamAccount,
   getAdminComplaints,
   getAdminTeamComplaints,
   getAdminTeams,
-  reassignComplaint,
-  reassignTeamComplaint,
   updateComplaintStatus,
   updateTeamAccount,
   updateStaffAccount,
@@ -52,7 +54,97 @@ test('Admin APIs reject requests without an Admin session', async () => {
   assert.equal(response.status, 401)
 })
 
-test('Admin complaint filters and team complaint assignment work', async (t) => {
+test('Admin complaint assignment endpoints are unavailable', async () => {
+  const adminId = new mongoose.Types.ObjectId()
+  const originalFindById = User.findById
+  User.findById = () => ({
+    select: async () => ({
+      _id: adminId,
+      role: 'Admin',
+      isActive: true,
+      sessionVersion: 0,
+    }),
+  })
+
+  try {
+    const token = issueAccessToken({
+      id: String(adminId),
+      role: 'Admin',
+      sessionVersion: 0,
+    })
+    for (const [endpoint, body] of [
+      [
+        `/api/admin/complaints/${new mongoose.Types.ObjectId()}/reassign`,
+        { staffId: new mongoose.Types.ObjectId() },
+      ],
+      [
+        `/api/admin/complaints/${new mongoose.Types.ObjectId()}/reassign-team`,
+        { staffMemberId: new mongoose.Types.ObjectId() },
+      ],
+    ]) {
+      const response = await fetch(`${baseUrl}${endpoint}`, {
+        method: 'PATCH',
+        headers: {
+          cookie: `${AUTH_COOKIE_NAME}=${token}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      })
+      assert.equal(response.status, 404)
+    }
+  } finally {
+    User.findById = originalFindById
+  }
+})
+
+test('Admin can create a Student account without a department', async () => {
+  const adminId = new mongoose.Types.ObjectId()
+  const originalFindById = User.findById
+  const originalSave = User.prototype.save
+  User.findById = () => ({
+    select: async () => ({
+      _id: adminId,
+      role: 'Admin',
+      isActive: true,
+      sessionVersion: 0,
+    }),
+  })
+  User.prototype.save = async function saveAccount() {
+    return this
+  }
+
+  try {
+    const token = issueAccessToken({
+      id: String(adminId),
+      role: 'Admin',
+      sessionVersion: 0,
+    })
+    const response = await fetch(`${baseUrl}/api/admin/accounts`, {
+      method: 'POST',
+      headers: {
+        cookie: `${AUTH_COOKIE_NAME}=${token}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        name: 'Student Example',
+        email: '2024-cs-123@uvas.edu.pk',
+        role: 'Student',
+        password: 'Student-password-123!',
+      }),
+    })
+    assert.equal(response.status, 201)
+    const { data } = await response.json()
+    assert.equal(data.account.name, 'Student Example')
+    assert.equal(data.account.role, 'Student')
+    assert.equal(data.account.department, undefined)
+    assert.equal(data.account.password, undefined)
+  } finally {
+    User.findById = originalFindById
+    User.prototype.save = originalSave
+  }
+})
+
+test('Admin complaint filters work', async () => {
   const originalFind = Complaint.find
   const originalCountDocuments = Complaint.countDocuments
   let capturedFilter
@@ -93,101 +185,6 @@ test('Admin complaint filters and team complaint assignment work', async (t) => 
       category: 'Electrical Problems',
     })
 
-    await t.test('Admin can reassign a complaint within its category team', async () => {
-      const adminId = new mongoose.Types.ObjectId()
-      const supervisorId = new mongoose.Types.ObjectId()
-      const previousSupervisorId = new mongoose.Types.ObjectId()
-      const memberId = new mongoose.Types.ObjectId()
-      const previousMemberId = new mongoose.Types.ObjectId()
-      const complaint = {
-        ...createComplaintRecord(),
-        assignedSupervisor: previousSupervisorId,
-        assignedStaffMember: previousMemberId,
-      }
-      const originalFindById = Complaint.findById
-      const originalUserFindOne = User.findOne
-      const originalUserFind = User.find
-      const originalInsertMany = Notification.insertMany
-      const originalDeleteMany = Notification.deleteMany
-      let notifications = []
-      let failFirstNotificationBatch = true
-      Complaint.findById = () => ({
-        populate() {
-          return this
-        },
-        then(resolve, reject) {
-          return Promise.resolve(complaint).then(resolve, reject)
-        },
-      })
-      User.findOne = (filter) => ({
-        select: async () =>
-          filter.role === 'Supervisor'
-            ? { _id: supervisorId, teamId: 'electrical' }
-            : { _id: memberId, teamId: 'electrical' },
-      })
-      User.find = () => ({
-        select() {
-          return this
-        },
-        lean: async () => [],
-      })
-      Notification.insertMany = async (inputs) => {
-        if (failFirstNotificationBatch) {
-          failFirstNotificationBatch = false
-          throw new Error('Admin reassignment notification failed.')
-        }
-        notifications = inputs
-        return inputs
-      }
-      Notification.deleteMany = async () => ({ deletedCount: 0 })
-
-      try {
-        await assert.rejects(
-          reassignTeamComplaint(adminId, complaint._id, {
-            staffMemberId: memberId,
-            note: 'Reassign for follow-up.',
-          }),
-          /Admin reassignment notification failed/,
-        )
-        assert.equal(
-          String(complaint.assignedSupervisor),
-          String(previousSupervisorId),
-        )
-        assert.equal(
-          String(complaint.assignedStaffMember),
-          String(previousMemberId),
-        )
-        assert.equal(complaint.assignmentHistory.length, 0)
-
-        await reassignTeamComplaint(adminId, complaint._id, {
-          staffMemberId: memberId,
-          note: 'Reassign for follow-up.',
-        })
-        assert.equal(String(complaint.assignedSupervisor), String(supervisorId))
-        assert.equal(String(complaint.assignedStaffMember), String(memberId))
-        assert.equal(
-          String(complaint.assignmentHistory[0].previousStaffMember),
-          String(previousMemberId),
-        )
-        assert.ok(
-          notifications.some(
-            (notification) => String(notification.recipient) === String(memberId),
-          ),
-        )
-        assert.ok(
-          notifications.some(
-            (notification) =>
-              String(notification.recipient) === String(complaint.submittedBy),
-          ),
-        )
-      } finally {
-        Complaint.findById = originalFindById
-        User.findOne = originalUserFindOne
-        User.find = originalUserFind
-        Notification.insertMany = originalInsertMany
-        Notification.deleteMany = originalDeleteMany
-      }
-    })
     assert.equal(capturedSkip, 10)
     assert.equal(capturedLimit, 10)
     assert.equal(capturedFilter.status, 'Pending')
@@ -468,60 +465,6 @@ test('Admin status changes roll back when student notification creation fails', 
     User.find = originalUserFind
     Notification.insertMany = originalNotificationInsertMany
     Notification.deleteMany = originalNotificationDeleteMany
-  }
-})
-
-test('Admin reassignment requires category confirmation for an override', async () => {
-  const adminId = new mongoose.Types.ObjectId()
-  const complaint = createComplaintRecord()
-  const previousStaff = complaint.assignedStaff
-  const newStaff = {
-    _id: new mongoose.Types.ObjectId(),
-    assignedCategories: ['Furniture Problems'],
-  }
-  const originalFindById = Complaint.findById
-  const originalUserFindOne = User.findOne
-  const originalInsertMany = Notification.insertMany
-  let notifications = []
-  Complaint.findById = () => Promise.resolve(complaint)
-  User.findOne = () => ({
-    select: async () => newStaff,
-  })
-  Notification.insertMany = async (documents) => {
-    notifications = documents
-    return documents
-  }
-
-  try {
-    await assert.rejects(
-      reassignComplaint(adminId, complaint._id, {
-        staffId: newStaff._id,
-        overrideCategory: false,
-      }),
-      (error) => error.statusCode === 409,
-    )
-    assert.equal(complaint.assignedStaff, previousStaff)
-    assert.equal(notifications.length, 0)
-
-    await reassignComplaint(adminId, complaint._id, {
-      staffId: newStaff._id,
-      overrideCategory: true,
-    })
-    assert.equal(String(complaint.assignedStaff), String(newStaff._id))
-    assert.equal(complaint.assignmentHistory[0].changedBy, adminId)
-    assert.equal(complaint.assignmentHistory[0].note, 'Admin category override.')
-    assert.equal(notifications.length, 3)
-    assert.ok(notifications.some((item) => String(item.recipient) === String(newStaff._id)))
-    assert.ok(notifications.some((item) => String(item.recipient) === String(previousStaff)))
-    assert.ok(
-      notifications.some(
-        (item) => String(item.recipient) === String(complaint.assignedSupervisor),
-      ),
-    )
-  } finally {
-    Complaint.findById = originalFindById
-    User.findOne = originalUserFindOne
-    Notification.insertMany = originalInsertMany
   }
 })
 

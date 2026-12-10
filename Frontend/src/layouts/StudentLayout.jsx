@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react'
 import { useState } from 'react'
-import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Logo from '../components/Logo'
 import LoadingState from '../components/LoadingState'
 import useAuth from '../hooks/useAuth'
@@ -24,6 +24,8 @@ const navigation = [
 ]
 
 function NavigationLinks({ onNavigate }) {
+  const { pathname } = useLocation()
+
   return (
     <nav className="space-y-1" aria-label="Student navigation">
       {navigation.map(({ label, to, icon: Icon }) => (
@@ -32,13 +34,17 @@ function NavigationLinks({ onNavigate }) {
           to={to}
           end={to === '/student/dashboard'}
           onClick={onNavigate}
-          className={({ isActive }) =>
-            `flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors ${
-              isActive
-                ? 'bg-[#FFF1F1] text-[#C62828]'
-                : 'text-[#6B7280] hover:bg-[#FAFAFA] hover:text-[#1F2937]'
+          className={({ isActive }) => {
+            const isSelected =
+              isActive &&
+              !(to === '/student/complaints' && pathname === '/student/complaints/new')
+
+            return `flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors ${
+              isSelected
+                ? 'bg-white text-[#C62828]'
+                : 'text-white hover:bg-white hover:text-[#C62828]'
             }`
-          }
+          }}
         >
           <Icon size={18} />
           {label}
@@ -51,16 +57,16 @@ function NavigationLinks({ onNavigate }) {
 function Sidebar({ mobile = false, onClose }) {
   return (
     <aside
-      className={`flex h-full w-72 flex-col border-r border-[#E5E7EB] bg-white px-5 py-6 ${
+      className={`flex min-h-screen w-72 flex-col border-r border-white/20 bg-[#C62828] px-5 py-6 ${
         mobile ? '' : 'hidden lg:flex'
       }`}
     >
       <div className="flex items-center justify-between">
-        <Logo />
+        <Logo light />
         {mobile && (
           <button
             type="button"
-            className="rounded-lg p-2 text-[#6B7280] hover:bg-[#FAFAFA]"
+            className="rounded-lg p-2 text-white hover:bg-white hover:text-[#C62828]"
             onClick={onClose}
             aria-label="Close navigation menu"
           >
@@ -68,13 +74,13 @@ function Sidebar({ mobile = false, onClose }) {
           </button>
         )}
       </div>
-      <p className="mb-3 mt-10 px-3 text-xs font-bold uppercase tracking-[0.16em] text-[#9CA3AF]">
+      <p className="mb-3 mt-10 px-3 text-xs font-bold uppercase tracking-[0.16em] text-white/75">
         Student portal
       </p>
       <NavigationLinks onNavigate={onClose} />
-      <div className="mt-auto rounded-2xl bg-[#FFF1F1] p-4">
-        <p className="text-sm font-semibold text-[#1F2937]">Need help?</p>
-        <p className="mt-1 text-xs leading-5 text-[#6B7280]">
+      <div className="mt-auto rounded-2xl bg-white/15 p-4">
+        <p className="text-sm font-semibold text-white">Need help?</p>
+        <p className="mt-1 text-xs leading-5 text-white/80">
           Visit the help section for guidance on using FixIt-UBS.
         </p>
       </div>
@@ -87,26 +93,26 @@ function TopBar({ onOpenMenu }) {
   const { currentUser, logout } = useAuth()
   const navigate = useNavigate()
   return (
-    <header className="sticky top-0 z-20 border-b border-[#E5E7EB] bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-20 border-b border-white/20 bg-[#C62828] text-white">
       <div className="flex h-20 items-center justify-between px-5 lg:px-8">
         <button
           type="button"
-          className="rounded-lg p-2 text-[#1F2937] hover:bg-[#FAFAFA] lg:hidden"
+          className="rounded-lg p-2 text-white hover:bg-white hover:text-[#C62828] lg:hidden"
           onClick={onOpenMenu}
           aria-label="Open navigation menu"
         >
           <Menu size={21} />
         </button>
         <div className="hidden lg:block">
-          <p className="text-sm font-semibold text-[#1F2937]">Student portal</p>
-          <p className="text-xs text-[#6B7280]">
+          <p className="text-sm font-semibold text-white">Student portal</p>
+          <p className="text-xs text-white/80">
             Manage your department concerns
           </p>
         </div>
         <div className="ml-auto flex items-center gap-3">
           <Link
             to="/student/notifications"
-            className="relative rounded-xl p-2.5 text-[#6B7280] hover:bg-[#FFF1F1] hover:text-[#C62828]"
+            className="relative rounded-xl p-2.5 text-white hover:bg-white hover:text-[#C62828]"
             aria-label={
               unreadCount
                 ? `View notifications, ${unreadCount} unread`
@@ -115,18 +121,18 @@ function TopBar({ onOpenMenu }) {
           >
             <Bell size={19} />
             {unreadCount > 0 && (
-              <span className="absolute right-2 top-2 size-1.5 rounded-full bg-[#C62828]" />
+              <span className="absolute right-2 top-2 size-1.5 rounded-full bg-white" />
             )}
           </Link>
-          <div className="flex items-center gap-3 border-l border-[#E5E7EB] pl-3">
-            <span className="grid size-9 place-items-center rounded-full bg-[#FFF1F1] text-sm font-bold text-[#C62828]">
+          <div className="flex items-center gap-3 border-l border-white/30 pl-3">
+            <span className="grid size-9 place-items-center rounded-full bg-white text-sm font-bold text-[#C62828]">
               S
             </span>
             <div className="hidden sm:block">
-              <p className="text-sm font-semibold text-[#1F2937]">
+              <p className="text-sm font-semibold text-white">
                 {currentUser?.name || 'Student account'}
               </p>
-              <p className="text-xs text-[#6B7280]">Student</p>
+              <p className="text-xs text-white/80">Student</p>
             </div>
           </div>
           <button
@@ -135,7 +141,7 @@ function TopBar({ onOpenMenu }) {
               logout()
               navigate('/login')
             }}
-            className="rounded-xl p-2 text-[#6B7280] hover:bg-[#FFF1F1] hover:text-[#C62828]"
+            className="rounded-xl p-2 text-white hover:bg-white hover:text-[#C62828]"
             aria-label="Log out"
           >
             <LogOut size={18} />

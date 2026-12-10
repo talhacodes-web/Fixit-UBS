@@ -189,20 +189,14 @@ export default function LandingPage() {
               Have a Concern About UBS?
             </h2>
             <p className="mx-auto mt-4 max-w-lg text-[#6B7280]">
-              Make your voice heard. Submit your complaint through FixIt-UBS
-              and follow its progress in one place.
+              Sign in with an account provided by an administrator to submit
+              your complaint and follow its progress.
             </p>
-            <Link to="/signup" className="mt-7 inline-flex">
+            <Link to="/login" className="mt-7 inline-flex">
               <Button>
-                Get Started <ArrowRight size={17} />
+                Log In <ArrowRight size={17} />
               </Button>
             </Link>
-            <p className="mt-4 text-sm text-[#6B7280]">
-              Already registered?{' '}
-              <Link to="/login" className="font-semibold text-[#C62828]">
-                Log in
-              </Link>
-            </p>
           </div>
         </section>
       </main>

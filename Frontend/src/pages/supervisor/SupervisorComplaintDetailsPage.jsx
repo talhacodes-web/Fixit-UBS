@@ -1,9 +1,12 @@
 import { ArrowLeft, MapPin, UserRound } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import ActionFeedback from '../../components/ActionFeedback'
 import Button from '../../components/Button'
+import ComplaintAttachments from '../../components/ComplaintAttachments'
 import LoadingState from '../../components/LoadingState'
 import StatusBadge from '../../components/StatusBadge'
+import useActionFeedback from '../../hooks/useActionFeedback'
 import useComplaints from '../../hooks/useComplaints'
 import { formatDateTime } from '../../services/normalize'
 
@@ -19,8 +22,9 @@ export default function SupervisorComplaintDetailsPage() {
   const [note, setNote] = useState('')
   const [loadedComplaintId, setLoadedComplaintId] = useState('')
   const [saving, setSaving] = useState(false)
-  const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const { clearFeedback, feedbacks, showError, showSuccess } =
+    useActionFeedback()
 
   useEffect(() => {
     let active = true
@@ -71,20 +75,19 @@ export default function SupervisorComplaintDetailsPage() {
 
   async function saveAssignment(event) {
     event.preventDefault()
+    clearFeedback('assignment')
     if (!selectedMemberId) {
-      setError('Select an active member of your team.')
+      showError('assignment', 'Select an active member of your team.')
       return
     }
     setSaving(true)
-    setError('')
-    setMessage('')
     try {
       await assignTeamComplaint(complaint.id, selectedMemberId, note)
       setComplaint(await getComplaint(complaint.id))
       setNote('')
-      setMessage('Complaint assignment updated.')
+      showSuccess('assignment', 'Complaint assignment updated.')
     } catch (requestError) {
-      setError(requestError.message)
+      showError('assignment', requestError.message)
     } finally {
       setSaving(false)
     }
@@ -95,19 +98,13 @@ export default function SupervisorComplaintDetailsPage() {
       <Link to="/supervisor/dashboard" className="inline-flex items-center gap-2 text-sm font-semibold text-[#C62828]">
         <ArrowLeft size={16} /> Back to team dashboard
       </Link>
-      {(error || message) && (
-        <p className={`rounded-xl px-4 py-3 text-sm ${error ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700'}`} role={error ? 'alert' : 'status'}>
-          {error || message}
-        </p>
-      )}
-
       <section className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
           <div>
             <p className="text-sm font-semibold text-[#C62828]">{complaint.reference}</p>
             <h1 className="mt-2 text-2xl font-bold text-[#1F2937]">{complaint.title}</h1>
             <div className="mt-3 flex flex-wrap gap-3 text-sm text-[#6B7280]">
-              <span>{complaint.category}</span>
+              <span>{complaint.subcategory?.name || complaint.department?.name || complaint.category || 'Complaint'}</span>
               <span>{complaint.date}</span>
             </div>
           </div>
@@ -172,14 +169,7 @@ export default function SupervisorComplaintDetailsPage() {
           </div>
         )}
 
-        {complaint.attachments?.length > 0 && (
-          <div className="mt-6 border-t border-[#E5E7EB] pt-5">
-            <h2 className="font-bold text-[#1F2937]">Attachments</h2>
-            <p className="mt-2 text-sm text-[#6B7280]">
-              {complaint.attachments.length} image attachment(s) are associated with this complaint.
-            </p>
-          </div>
-        )}
+        <ComplaintAttachments attachments={complaint.attachments} />
 
         {complaint.assignmentHistory?.length > 0 && (
           <div className="mt-6 border-t border-[#E5E7EB] pt-5">
@@ -239,6 +229,7 @@ export default function SupervisorComplaintDetailsPage() {
         <Button type="submit" disabled={saving || isClosed || !teamMembers.length}>
           {saving ? 'Saving assignment…' : 'Save assignment'}
         </Button>
+        <ActionFeedback feedback={feedbacks.assignment} />
         {isClosed && (
           <p className="text-xs text-[#6B7280]">Closed complaints cannot be reassigned.</p>
         )}

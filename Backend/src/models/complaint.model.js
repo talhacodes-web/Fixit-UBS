@@ -1,5 +1,6 @@
 const mongoose = require('mongoose')
 const { complaintCategories } = require('../constants/complaintCategories')
+const { complaintPriorities } = require('../constants/complaintPriorities')
 
 const complaintStatuses = Object.freeze([
   'Pending',
@@ -7,8 +8,6 @@ const complaintStatuses = Object.freeze([
   'Resolved',
   'Rejected',
 ])
-const complaintPriorities = Object.freeze(['Low', 'Medium', 'High'])
-
 const attachmentSchema = new mongoose.Schema(
   {
     storageKey: {
@@ -16,6 +15,11 @@ const attachmentSchema = new mongoose.Schema(
       required: true,
       trim: true,
       maxlength: 500,
+    },
+    url: {
+      type: String,
+      trim: true,
+      maxlength: 2048,
     },
     originalName: {
       type: String,
@@ -138,7 +142,7 @@ const complaintSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
-      minlength: 3,
+      minlength: 2,
       maxlength: 160,
     },
     description: {
@@ -151,7 +155,22 @@ const complaintSchema = new mongoose.Schema(
     category: {
       type: String,
       enum: complaintCategories,
-      required: true,
+    },
+    department: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Department',
+      required: function departmentRequiredForNewComplaints() {
+        return this.isNew && Boolean(this.subcategory)
+      },
+      index: true,
+    },
+    subcategory: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Subcategory',
+      required: function subcategoryRequiredForNewComplaints() {
+        return this.isNew && !this.category
+      },
+      index: true,
     },
     submittedBy: {
       type: mongoose.Schema.Types.ObjectId,
@@ -183,7 +202,6 @@ const complaintSchema = new mongoose.Schema(
     priority: {
       type: String,
       enum: complaintPriorities,
-      default: 'Medium',
       required: true,
     },
     location: {
@@ -243,6 +261,7 @@ complaintSchema.index({ assignedStaff: 1, status: 1, createdAt: -1 })
 complaintSchema.index({ assignedSupervisor: 1, status: 1, createdAt: -1 })
 complaintSchema.index({ assignedStaffMember: 1, status: 1, createdAt: -1 })
 complaintSchema.index({ category: 1, createdAt: -1 })
+complaintSchema.index({ department: 1, status: 1, createdAt: -1 })
 
 module.exports =
   mongoose.models.Complaint ||

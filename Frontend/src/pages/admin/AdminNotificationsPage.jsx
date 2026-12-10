@@ -1,6 +1,8 @@
 import { BadgeCheck, BellRing, CheckCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import ActionFeedback from '../../components/ActionFeedback'
 import LoadingState from '../../components/LoadingState'
+import useActionFeedback from '../../hooks/useActionFeedback'
 import useNotifications from '../../hooks/useNotifications'
 
 export default function AdminNotificationsPage() {
@@ -12,6 +14,29 @@ export default function AdminNotificationsPage() {
     notifications,
     unreadCount,
   } = useNotifications()
+  const { clearFeedback, feedbacks, showError, showSuccess } =
+    useActionFeedback()
+
+  async function markAll() {
+    clearFeedback('all')
+    try {
+      await markAllAsRead()
+      showSuccess('all', 'All notifications marked as read.')
+    } catch (requestError) {
+      showError('all', requestError.message)
+    }
+  }
+
+  async function markOne(notificationId) {
+    const feedbackKey = `notification-${notificationId}`
+    clearFeedback(feedbackKey)
+    try {
+      await markAsRead(notificationId)
+      showSuccess(feedbackKey, 'Notification marked as read.')
+    } catch (requestError) {
+      showError(feedbackKey, requestError.message)
+    }
+  }
 
   if (isLoading && !notifications.length) {
     return <LoadingState label="Loading Admin notifications…" />
@@ -25,14 +50,17 @@ export default function AdminNotificationsPage() {
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#1F2937]">Notifications</h1>
           <p className="mt-3 text-sm text-[#6B7280]">Updates on new complaints and staff progress.</p>
         </div>
-        <button
-          type="button"
-          disabled={!unreadCount}
-          onClick={() => markAllAsRead().catch(() => {})}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-[#C62828] disabled:text-[#9CA3AF]"
-        >
-          <CheckCheck size={17} /> Mark all as read
-        </button>
+        <div className="sm:min-w-56">
+          <button
+            type="button"
+            disabled={!unreadCount}
+            onClick={markAll}
+            className="inline-flex items-center gap-2 text-sm font-semibold text-[#C62828] disabled:text-[#9CA3AF]"
+          >
+            <CheckCheck size={17} /> Mark all as read
+          </button>
+          <ActionFeedback feedback={feedbacks.all} />
+        </div>
       </div>
       {error && (
         <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
@@ -66,16 +94,17 @@ export default function AdminNotificationsPage() {
                 </div>
                 <p className="mt-2 text-sm leading-6 text-[#6B7280]">{notification.text}</p>
                 <p className="mt-2 text-xs text-[#9CA3AF]">{notification.date}</p>
-                <div className="mt-3 flex gap-4">
+                <div className="mt-3 flex flex-wrap gap-4">
                   {!notification.read && (
                     <button
                       type="button"
-                      onClick={() => markAsRead(notification.id).catch(() => {})}
+                      onClick={() => markOne(notification.id)}
                       className="text-xs font-semibold text-[#C62828]"
                     >
                       Mark as read
                     </button>
                   )}
+                  <ActionFeedback feedback={feedbacks[`notification-${notification.id}`]} />
                   {notification.relatedComplaint?._id && (
                     <Link to={`/admin/complaints/detail/${notification.relatedComplaint._id}`} className="text-xs font-semibold text-[#C62828]">
                       View complaint

@@ -1,5 +1,6 @@
 import { ArrowRight, UsersRound } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
+import { useEffect } from 'react'
 import LoadingState from '../../components/LoadingState'
 import StatusBadge from '../../components/StatusBadge'
 import useAuth from '../../hooks/useAuth'
@@ -10,6 +11,15 @@ const summaryStatuses = ['Pending', 'In Progress', 'Resolved', 'Rejected']
 export default function SupervisorDashboardPage() {
   const { currentUser } = useAuth()
   const { complaints, dashboard, error, isLoading } = useComplaints()
+  const location = useLocation()
+
+  useEffect(() => {
+    if (location.hash !== '#history') return
+    document.getElementById('history')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    })
+  }, [location.hash, location.key])
 
   if (isLoading) return <LoadingState label="Loading your team dashboard…" />
 
@@ -121,7 +131,9 @@ export default function SupervisorDashboardPage() {
                   <tr key={complaint.id}>
                     <td className="px-5 py-4">
                       <p className="font-semibold text-[#1F2937]">{complaint.title}</p>
-                      <p className="mt-1 text-xs text-[#6B7280]">{complaint.reference} · {complaint.category}</p>
+                      <p className="mt-1 text-xs text-[#6B7280]">
+                        {complaint.reference} · {complaint.subcategory?.name || complaint.department?.name || complaint.category || 'Complaint'}
+                      </p>
                     </td>
                     <td className="px-5 py-4">
                       <p className="font-medium text-[#1F2937]">{complaint.studentName}</p>

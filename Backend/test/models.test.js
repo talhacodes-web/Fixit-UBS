@@ -10,6 +10,8 @@ const {
 const Complaint = require('../src/models/complaint.model')
 const Notification = require('../src/models/notification.model')
 const User = require('../src/models/user.model')
+const Department = require('../src/models/department.model')
+const Subcategory = require('../src/models/subcategory.model')
 
 test('category assignment contains exactly the five supported teams', () => {
   assert.equal(complaintCategories.length, 5)
@@ -130,9 +132,52 @@ test('complaint model validates category, ownership, assignment, and status valu
     title: 'Broken classroom power outlet',
     description: 'The power outlet sparks when equipment is connected to it.',
     category: 'Electrical Problems',
+    priority: 'Medium',
     submittedBy: new mongoose.Types.ObjectId(),
     assignedStaff: new mongoose.Types.ObjectId(),
     location: 'Room 14',
+  })
+
+  test('dynamic complaints require a department and subcategory without legacy category values', async () => {
+    const departmentId = new mongoose.Types.ObjectId()
+    const subcategoryId = new mongoose.Types.ObjectId()
+    const department = new Department({
+      name: 'Electrical Department',
+      code: 'ELECTRICAL',
+      description: 'Electrical services',
+    })
+    await department.validate()
+    assert.equal(Object.hasOwn(department.toObject(), 'categories'), false)
+
+    const subcategory = new Subcategory({
+      name: 'Lights & Bulbs',
+      department: departmentId,
+    })
+    await subcategory.validate()
+
+    const complaint = new Complaint({
+      title: 'Light is not working',
+      description: 'The light in this classroom is not working.',
+      priority: 'High',
+      submittedBy: new mongoose.Types.ObjectId(),
+      department: departmentId,
+      subcategory: subcategoryId,
+      location: 'Room 14',
+    })
+    await complaint.validate()
+    assert.equal(complaint.category, undefined)
+
+    const complaintWithoutDepartment = new Complaint({
+      title: 'Light is not working',
+      description: 'The light in this classroom is not working.',
+      priority: 'High',
+      submittedBy: new mongoose.Types.ObjectId(),
+      subcategory: subcategoryId,
+      location: 'Room 14',
+    })
+    await assert.rejects(complaintWithoutDepartment.validate(), (error) =>
+      Boolean(error.errors.department),
+    )
   })
   await validComplaint.validate()
   assert.equal(validComplaint.status, 'Pending')
@@ -142,6 +187,7 @@ test('complaint model validates category, ownership, assignment, and status valu
     title: 'Broken classroom power outlet',
     description: 'The power outlet sparks when equipment is connected to it.',
     category: 'Electrical Problems',
+    priority: 'Low',
     submittedBy: new mongoose.Types.ObjectId(),
     assignedSupervisor: new mongoose.Types.ObjectId(),
     location: 'Room 14',
@@ -158,6 +204,7 @@ test('complaint model validates category, ownership, assignment, and status valu
     title: 'Other problem',
     description: 'This report uses a category not supported by the portal.',
     category: 'Other',
+    priority: 'Medium',
     location: 'Room 14',
   })
   await assert.rejects(invalidComplaint.validate(), (error) => {
@@ -165,6 +212,29 @@ test('complaint model validates category, ownership, assignment, and status valu
     assert.ok(error.errors.submittedBy)
     return true
   })
+
+  const complaintWithoutPriority = new Complaint({
+    title: 'Broken classroom power outlet',
+    description: 'The power outlet sparks when equipment is connected to it.',
+    category: 'Electrical Problems',
+    submittedBy: new mongoose.Types.ObjectId(),
+    location: 'Room 14',
+  })
+  await assert.rejects(complaintWithoutPriority.validate(), (error) =>
+    Boolean(error.errors.priority),
+  )
+
+  const complaintWithInvalidPriority = new Complaint({
+    title: 'Broken classroom power outlet',
+    description: 'The power outlet sparks when equipment is connected to it.',
+    category: 'Electrical Problems',
+    priority: 'Urgent',
+    submittedBy: new mongoose.Types.ObjectId(),
+    location: 'Room 14',
+  })
+  await assert.rejects(complaintWithInvalidPriority.validate(), (error) =>
+    Boolean(error.errors.priority),
+  )
 })
 
 test('notification model requires a recipient and message', async () => {

@@ -1,7 +1,9 @@
 import { Check, Pencil, UserRound } from 'lucide-react'
 import { useState } from 'react'
+import ActionFeedback from '../../components/ActionFeedback'
 import Button from '../../components/Button'
 import FormField from '../../components/FormField'
+import useActionFeedback from '../../hooks/useActionFeedback'
 import useAuth from '../../hooks/useAuth'
 
 export default function ProfilePage() {
@@ -20,27 +22,26 @@ export default function ProfilePage() {
   ]
   const [draftName, setDraftName] = useState(currentUser.name)
   const [editing, setEditing] = useState(false)
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const { clearFeedback, feedbacks, showError, showSuccess } = useActionFeedback()
 
   async function saveProfile(event) {
     event.preventDefault()
 
+    clearFeedback('profile')
     if (!draftName.trim()) {
-      setError('Please enter your name before saving.')
+      showError('profile', 'Please enter your name before saving.')
       return
     }
 
     setSaving(true)
-    setError('')
     try {
       const updatedUser = await updateCurrentUser({ name: draftName.trim() })
       setDraftName(updatedUser.name)
       setEditing(false)
-      setMessage('Profile updated.')
+      showSuccess('profile', 'Profile updated.')
     } catch (requestError) {
-      setError(requestError.message)
+      showError('profile', requestError.message)
     } finally {
       setSaving(false)
     }
@@ -49,8 +50,7 @@ export default function ProfilePage() {
   function cancelEdit() {
     setDraftName(currentUser.name)
     setEditing(false)
-    setMessage('')
-    setError('')
+    clearFeedback('profile')
   }
 
   return (
@@ -92,13 +92,10 @@ export default function ProfilePage() {
               label="Full name"
               value={draftName}
               onChange={(event) => {
-              setDraftName(event.target.value)
-              setMessage('')
-              setError('')
+                setDraftName(event.target.value)
+                clearFeedback('profile')
               }}
-              error={!draftName.trim() ? error : ''}
             />
-            {error && draftName.trim() && <p className="text-sm text-red-600" role="alert">{error}</p>}
             <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
               <Button type="button" variant="secondary" onClick={cancelEdit}>
                 Cancel
@@ -120,16 +117,8 @@ export default function ProfilePage() {
             ))}
           </dl>
         )}
-        {!editing && message && (
-          <p className="mt-6 rounded-xl bg-[#ECFDF3] p-3 text-sm text-[#147A4B]" role="status">
-            {message}
-          </p>
-        )}
-        {!editing && error && (
-          <p className="mt-6 rounded-xl bg-red-50 p-3 text-sm text-red-700" role="alert">
-            {error}
-          </p>
-        )}
+        <ActionFeedback feedback={feedbacks.profile} />
+
       </section>
     </div>
   )

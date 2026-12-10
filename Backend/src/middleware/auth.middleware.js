@@ -13,7 +13,7 @@ const accessCookieOptions = Object.freeze({
 
 function issueAccessToken(user) {
   return jwt.sign(
-    { role: user.role },
+    { role: user.role, sessionVersion: user.sessionVersion || 0 },
     jwtSecret,
     {
       algorithm: 'HS256',
@@ -49,9 +49,13 @@ async function requireAuth(req, res, next) {
     return
   }
 
-  const user = await User.findById(payload.sub)
+  const user = await User.findById(payload.sub).select('+sessionVersion')
   if (!user || !user.isActive) {
     res.status(401).json({ success: false, message: 'Account is unavailable.' })
+    return
+  }
+  if ((payload.sessionVersion || 0) !== (user.sessionVersion || 0)) {
+    res.status(401).json({ success: false, message: 'Session is invalid or expired.' })
     return
   }
 

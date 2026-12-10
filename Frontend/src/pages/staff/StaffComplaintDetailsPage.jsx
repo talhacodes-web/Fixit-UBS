@@ -1,9 +1,12 @@
 import { ArrowLeft, MapPin } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import ActionFeedback from '../../components/ActionFeedback'
 import Button from '../../components/Button'
+import ComplaintAttachments from '../../components/ComplaintAttachments'
 import LoadingState from '../../components/LoadingState'
 import StatusBadge from '../../components/StatusBadge'
+import useActionFeedback from '../../hooks/useActionFeedback'
 import useComplaints from '../../hooks/useComplaints'
 import { formatDateTime } from '../../services/normalize'
 
@@ -21,8 +24,9 @@ export default function StaffComplaintDetailsPage() {
   const [note, setNote] = useState('')
   const [loadedComplaintId, setLoadedComplaintId] = useState('')
   const [saving, setSaving] = useState(false)
-  const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const { clearFeedback, feedbacks, showError, showSuccess } =
+    useActionFeedback()
 
   useEffect(() => {
     let active = true
@@ -64,22 +68,21 @@ export default function StaffComplaintDetailsPage() {
 
   async function saveUpdate(event) {
     event.preventDefault()
+    clearFeedback('update')
     if (status === complaint.status && !note.trim()) {
-      setError('Change the status or add a resolution note.')
+      showError('update', 'Change the status or add a resolution note.')
       return
     }
 
     setSaving(true)
-    setError('')
-    setMessage('')
     try {
       await updateComplaintStatus(complaint.id, status, note)
       setComplaint(await getComplaint(complaint.id))
       setStatus(status)
       setNote('')
-      setMessage('Complaint update saved.')
+      showSuccess('update', 'Complaint update saved.')
     } catch (requestError) {
-      setError(requestError.message)
+      showError('update', requestError.message)
     } finally {
       setSaving(false)
     }
@@ -90,11 +93,6 @@ export default function StaffComplaintDetailsPage() {
       <Link to="/staff/dashboard" className="inline-flex items-center gap-2 text-sm font-semibold text-[#C62828]">
         <ArrowLeft size={16} /> Back to complaint history
       </Link>
-      {(error || message) && (
-        <p className={`rounded-xl px-4 py-3 text-sm ${error ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700'}`} role={error ? 'alert' : 'status'}>
-          {error || message}
-        </p>
-      )}
       <section className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
           <div>
@@ -113,14 +111,7 @@ export default function StaffComplaintDetailsPage() {
         </div>
         <h2 className="mt-6 font-bold text-[#1F2937]">Complaint details</h2>
         <p className="mt-2 text-sm leading-7 text-[#4B5563]">{complaint.description}</p>
-        {complaint.attachments?.length > 0 && (
-          <div className="mt-6 border-t border-[#E5E7EB] pt-5">
-            <h2 className="font-bold text-[#1F2937]">Attachments</h2>
-            <p className="mt-2 text-sm text-[#6B7280]">
-              {complaint.attachments.length} image attachment(s) are associated with this complaint.
-            </p>
-          </div>
-        )}
+        <ComplaintAttachments attachments={complaint.attachments} />
         {complaint.resolutionNotesHistory.length > 0 && (
           <div className="mt-6 border-t border-[#E5E7EB] pt-5">
             <h2 className="font-bold text-[#1F2937]">Previous resolution notes</h2>
@@ -160,6 +151,7 @@ export default function StaffComplaintDetailsPage() {
           />
         </label>
         <Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save update'}</Button>
+        <ActionFeedback feedback={feedbacks.update} />
       </form>
     </div>
   )

@@ -11,7 +11,6 @@ import AdminNotificationsPage from './pages/admin/AdminNotificationsPage'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
-import SignupPage from './pages/SignupPage'
 import StudentDashboardPage from './pages/student/StudentDashboardPage'
 import ComplaintDetailsPage from './pages/student/ComplaintDetailsPage'
 import StudentComplaintsPage from './pages/student/StudentComplaintsPage'
@@ -22,9 +21,11 @@ import StaffLayout, { SupervisorLayout } from './layouts/StaffLayout'
 import StaffDashboardPage from './pages/staff/StaffDashboardPage'
 import StaffComplaintDetailsPage from './pages/staff/StaffComplaintDetailsPage'
 import StaffNotificationsPage from './pages/staff/StaffNotificationsPage'
-import AdminStaffPage from './pages/admin/AdminStaffPage'
 import SupervisorDashboardPage from './pages/supervisor/SupervisorDashboardPage'
 import SupervisorComplaintDetailsPage from './pages/supervisor/SupervisorComplaintDetailsPage'
+import AdminDepartmentsPage from './pages/admin/AdminDepartmentsPage'
+import AdminAccountsPage from './pages/admin/AdminAccountsPage'
+import AdminSubcategoriesPage from './pages/admin/AdminSubcategoriesPage'
 
 export default function App() {
   return (
@@ -35,7 +36,6 @@ export default function App() {
             <Routes>
               <Route path="/" element={<LandingPage />} />
               <Route path="/login" element={<LoginPage />} />
-              <Route path="/signup" element={<SignupPage />} />
               <Route path="/student" element={<StudentLayout />}>
                 <Route index element={<Navigate to="dashboard" replace />} />
                 <Route path="dashboard" element={<StudentDashboardPage />} />
@@ -53,7 +53,11 @@ export default function App() {
                 <Route path="complaints/detail/:complaintId" element={<AdminComplaintDetailsPage />} />
                 <Route path="complaints/:status" element={<AdminComplaintsPage />} />
                 <Route path="notifications" element={<AdminNotificationsPage />} />
-                <Route path="staff" element={<AdminStaffPage />} />
+                <Route path="departments" element={<AdminDepartmentsPage />} />
+                <Route path="supervisors" element={<AdminAccountsPage key="supervisors" />} />
+                <Route path="students" element={<AdminAccountsPage key="students" />} />
+                <Route path="accounts" element={<AdminAccountsPage key="accounts" />} />
+                <Route path="subcategories" element={<AdminSubcategoriesPage />} />
               </Route>
 
               <Route path="/staff" element={<StaffLayout />}>

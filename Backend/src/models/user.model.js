@@ -61,11 +61,33 @@ const userSchema = new mongoose.Schema(
       default: undefined,
       index: true,
     },
+    department: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Department',
+      default: undefined,
+    },
     supervisorId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
       default: undefined,
       index: true,
+    },
+    mustChangePassword: {
+      type: Boolean,
+      default: false,
+    },
+    passwordResetTokenHash: {
+      type: String,
+      select: false,
+    },
+    passwordResetExpiresAt: {
+      type: Date,
+      select: false,
+    },
+    sessionVersion: {
+      type: Number,
+      default: 0,
+      select: false,
     },
     isActive: {
       type: Boolean,
@@ -92,8 +114,11 @@ userSchema.pre('validate', function validateRoleAssignments() {
     )
   }
 
-  if (this.role === 'Supervisor' && !this.teamId) {
-    this.invalidate('teamId', 'Supervisor users must belong to a team.')
+  if (this.role === 'Supervisor' && !this.teamId && !this.department) {
+    this.invalidate(
+      'department',
+      'Supervisor users must belong to a department or legacy team.',
+    )
   }
 
   if (this.role === 'Supervisor' && this.supervisorId) {
@@ -104,8 +129,11 @@ userSchema.pre('validate', function validateRoleAssignments() {
   }
 
   if (this.role === 'Staff Member') {
-    if (!this.teamId) {
-      this.invalidate('teamId', 'Staff Members must belong to a team.')
+    if (!this.teamId && !this.department) {
+      this.invalidate(
+        'department',
+        'Staff Members must belong to a department or legacy team.',
+      )
     }
 
     if (!this.supervisorId) {
@@ -118,7 +146,7 @@ userSchema.pre('validate', function validateRoleAssignments() {
 
   if (
     ['Student', 'Admin'].includes(this.role) &&
-    (this.teamId || this.supervisorId)
+    (this.teamId || this.department || this.supervisorId)
   ) {
     this.invalidate(
       'teamId',
@@ -145,6 +173,17 @@ userSchema.index(
   },
 )
 userSchema.index({ teamId: 1, role: 1, isActive: 1 })
+userSchema.index(
+  { department: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      role: 'Supervisor',
+      department: { $type: 'objectId' },
+      isActive: true,
+    },
+  },
+)
 
 userSchema.set('toJSON', {
   transform(document, result) {

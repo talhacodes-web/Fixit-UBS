@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs')
 const User = require('../models/user.model')
 const createHttpError = require('../utils/httpError.util')
 const { hashPassword, verifyPassword } = require('../utils/password.util')
+const { resetPasswordWithToken } = require('../services/accountManagement.service')
 const {
   clearAuthCookie,
   issueAccessToken,
@@ -16,36 +17,13 @@ function sendAuthenticatedUser(res, user, statusCode = 200) {
   })
 }
 
-async function registerStudent(req, res) {
-  const { name, email, password, studentId } = req.body
-  const passwordHash = await hashPassword(password)
-  const user = new User({
-    name,
-    email,
-    password: passwordHash,
-    studentId: studentId || undefined,
-    role: 'Student',
-  })
-
-  try {
-    await user.save()
-  } catch (error) {
-    if (error.code === 11000) {
-      throw createHttpError(409, 'An account already exists for this email or student ID.')
-    }
-    throw error
-  }
-
-  sendAuthenticatedUser(res, user, 201)
-}
-
 async function login(req, res) {
   const { email, password, role } = req.body
   const user = await User.findOne({
     email,
     role,
     isActive: true,
-  }).select('+password')
+  }).select('+password +sessionVersion')
 
   if (!user || !(await verifyPassword(password, user.password))) {
     throw createHttpError(401, 'Invalid email, password, or account role.')
@@ -57,6 +35,15 @@ async function login(req, res) {
 function logout(req, res) {
   clearAuthCookie(res)
   res.status(200).json({ success: true, message: 'Logged out successfully.' })
+}
+
+async function resetPassword(req, res) {
+  await resetPasswordWithToken(req.body.token, req.body.newPassword)
+  clearAuthCookie(res)
+  res.status(200).json({
+    success: true,
+    message: 'Password reset successfully. Please log in again.',
+  })
 }
 
 function getCurrentUser(req, res) {
@@ -76,7 +63,7 @@ async function updateProfile(req, res) {
 }
 
 async function changePassword(req, res) {
-  const user = await User.findById(req.user.id).select('+password')
+  const user = await User.findById(req.user.id).select('+password +sessionVersion')
   if (!user) {
     throw createHttpError(404, 'User account was not found.')
   }
@@ -90,6 +77,10 @@ async function changePassword(req, res) {
   }
 
   user.password = await hashPassword(req.body.newPassword)
+  user.mustChangePassword = false
+  user.sessionVersion = (user.sessionVersion || 0) + 1
+  user.passwordResetTokenHash = undefined
+  user.passwordResetExpiresAt = undefined
   await user.save()
   clearAuthCookie(res)
   res.status(200).json({
@@ -103,6 +94,6 @@ module.exports = {
   getCurrentUser,
   login,
   logout,
-  registerStudent,
+  resetPassword,
   updateProfile,
 }

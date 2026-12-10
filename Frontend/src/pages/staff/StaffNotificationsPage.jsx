@@ -1,6 +1,8 @@
 import { Bell, Check } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import ActionFeedback from '../../components/ActionFeedback'
 import LoadingState from '../../components/LoadingState'
+import useActionFeedback from '../../hooks/useActionFeedback'
 import useAuth from '../../hooks/useAuth'
 import useNotifications from '../../hooks/useNotifications'
 
@@ -14,6 +16,19 @@ export default function StaffNotificationsPage() {
     markAsRead,
     notifications,
   } = useNotifications()
+  const { clearFeedback, feedbacks, showError, showSuccess } =
+    useActionFeedback()
+
+  async function markOne(notificationId) {
+    const feedbackKey = `notification-${notificationId}`
+    clearFeedback(feedbackKey)
+    try {
+      await markAsRead(notificationId)
+      showSuccess(feedbackKey, 'Notification marked as read.')
+    } catch (requestError) {
+      showError(feedbackKey, requestError.message)
+    }
+  }
 
   if (isLoading && !notifications.length) {
     return <LoadingState label="Loading staff notifications…" />
@@ -50,12 +65,13 @@ export default function StaffNotificationsPage() {
                 {!notification.read && (
                   <button
                     type="button"
-                    onClick={() => markAsRead(notification.id).catch(() => {})}
+                    onClick={() => markOne(notification.id)}
                     className="inline-flex items-center gap-1 text-xs font-semibold text-[#C62828]"
                   >
                     <Check size={14} /> Mark as read
                   </button>
                 )}
+                <ActionFeedback feedback={feedbacks[`notification-${notification.id}`]} />
                 {notification.relatedComplaint?._id && (
                   <Link
                     to={`${roleRoot}/complaints/${notification.relatedComplaint._id}`}

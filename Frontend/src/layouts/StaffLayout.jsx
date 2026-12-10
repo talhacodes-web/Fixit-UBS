@@ -1,6 +1,6 @@
 import { Bell, ClipboardList, LayoutDashboard, LogOut, Menu, UserRound, X } from 'lucide-react'
 import { useState } from 'react'
-import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Logo from '../components/Logo'
 import LoadingState from '../components/LoadingState'
 import useAuth from '../hooks/useAuth'
@@ -8,6 +8,7 @@ import useNotifications from '../hooks/useNotifications'
 
 function NavigationLinks({ onNavigate, supervisor }) {
   const root = supervisor ? '/supervisor' : '/staff'
+  const { hash } = useLocation()
   const navigation = [
     { label: supervisor ? 'Team dashboard' : 'Dashboard', to: `${root}/dashboard`, icon: LayoutDashboard },
     { label: 'Complaint history', to: `${root}/dashboard#history`, icon: ClipboardList },
@@ -22,13 +23,17 @@ function NavigationLinks({ onNavigate, supervisor }) {
           key={to}
           to={to}
           onClick={onNavigate}
-          className={({ isActive }) =>
-            `flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium ${
-              isActive
-                ? 'bg-[#FFF1F1] text-[#C62828]'
-                : 'text-[#6B7280] hover:bg-[#FAFAFA] hover:text-[#1F2937]'
+          className={({ isActive }) => {
+            const isHistoryLink = to.endsWith('#history')
+            const isSelected =
+              isActive && (isHistoryLink ? hash === '#history' : hash !== '#history')
+
+            return `flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium ${
+              isSelected
+                ? 'bg-white text-[#C62828]'
+                : 'text-white hover:bg-white hover:text-[#C62828]'
             }`
-          }
+          }}
         >
           <Icon size={18} />
           {label}
@@ -43,22 +48,22 @@ function Sidebar({ mobile = false, onClose, supervisor }) {
   const navigate = useNavigate()
 
   return (
-    <aside className={`flex h-full w-72 flex-col border-r border-[#E5E7EB] bg-white px-5 py-6 ${mobile ? '' : 'hidden lg:flex'}`}>
+    <aside className={`flex min-h-screen w-72 flex-col border-r border-white/20 bg-[#C62828] px-5 py-6 ${mobile ? '' : 'hidden lg:flex'}`}>
       <div className="flex items-center justify-between">
-        <Logo />
+        <Logo light />
         {mobile && (
-          <button type="button" className="rounded-lg p-2 text-[#6B7280]" onClick={onClose} aria-label="Close navigation menu">
+          <button type="button" className="rounded-lg p-2 text-white hover:bg-white hover:text-[#C62828]" onClick={onClose} aria-label="Close navigation menu">
             <X size={20} />
           </button>
         )}
       </div>
-      <p className="mb-3 mt-10 px-3 text-xs font-bold uppercase tracking-[0.16em] text-[#9CA3AF]">
+      <p className="mb-3 mt-10 px-3 text-xs font-bold uppercase tracking-[0.16em] text-white/75">
         {supervisor ? 'Supervisor workspace' : 'Staff workspace'}
       </p>
       <NavigationLinks onNavigate={onClose} supervisor={supervisor} />
-      <div className="mt-auto rounded-2xl bg-[#FFF1F1] p-4">
-        <p className="text-sm font-semibold text-[#1F2937]">{currentUser?.teamName || currentUser?.category}</p>
-        <p className="mt-1 text-xs leading-5 text-[#6B7280]">
+      <div className="mt-auto rounded-2xl bg-white/15 p-4">
+        <p className="text-sm font-semibold text-white">{currentUser?.teamName || currentUser?.category}</p>
+        <p className="mt-1 text-xs leading-5 text-white/80">
           {supervisor
             ? 'Manage complaints and Staff Members for your team.'
             : 'Only complaints assigned to your account are shown.'}
@@ -69,7 +74,7 @@ function Sidebar({ mobile = false, onClose, supervisor }) {
             logout()
             navigate('/login')
           }}
-          className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#C62828]"
+          className="mt-4 inline-flex items-center gap-2 rounded-md text-sm font-semibold text-white hover:bg-white hover:text-[#C62828]"
         >
           <LogOut size={16} /> Log out
         </button>
@@ -83,24 +88,24 @@ function TopBar({ onOpenMenu }) {
   const { unreadCount } = useNotifications()
 
   return (
-    <header className="sticky top-0 z-20 border-b border-[#E5E7EB] bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-20 border-b border-white/20 bg-[#C62828] text-white">
       <div className="flex h-20 items-center justify-between px-5 lg:px-8">
-        <button type="button" className="rounded-lg p-2 text-[#1F2937] lg:hidden" onClick={onOpenMenu} aria-label="Open navigation menu">
+        <button type="button" className="rounded-lg p-2 text-white hover:bg-white hover:text-[#C62828] lg:hidden" onClick={onOpenMenu} aria-label="Open navigation menu">
           <Menu size={21} />
         </button>
         <div className="hidden lg:block">
-          <p className="text-sm font-semibold text-[#1F2937]">Staff portal</p>
-          <p className="text-xs text-[#6B7280]">{currentUser?.teamName || currentUser?.category}</p>
+          <p className="text-sm font-semibold text-white">Staff portal</p>
+          <p className="text-xs text-white/80">{currentUser?.teamName || currentUser?.category}</p>
         </div>
-        <Link to={`${currentUser?.role === 'Supervisor' ? '/supervisor' : '/staff'}/notifications`} className="relative ml-auto rounded-xl p-2.5 text-[#6B7280] hover:bg-[#FFF1F1] hover:text-[#C62828]">
+        <Link to={`${currentUser?.role === 'Supervisor' ? '/supervisor' : '/staff'}/notifications`} className="relative ml-auto rounded-xl p-2.5 text-white hover:bg-white hover:text-[#C62828]">
           <Bell size={19} />
-          {unreadCount > 0 && <span className="absolute right-1 top-1 rounded-full bg-[#C62828] px-1 text-[10px] font-bold text-white">{unreadCount}</span>}
+          {unreadCount > 0 && <span className="absolute right-1 top-1 rounded-full bg-white px-1 text-[10px] font-bold text-[#C62828]">{unreadCount}</span>}
         </Link>
-        <div className="ml-3 flex items-center gap-3 border-l border-[#E5E7EB] pl-3">
-          <span className="grid size-9 place-items-center rounded-full bg-[#FFF1F1] text-sm font-bold text-[#C62828]">ST</span>
+        <div className="ml-3 flex items-center gap-3 border-l border-white/30 pl-3">
+          <span className="grid size-9 place-items-center rounded-full bg-white text-sm font-bold text-[#C62828]">ST</span>
           <div className="hidden sm:block">
-            <p className="text-sm font-semibold text-[#1F2937]">{currentUser?.name}</p>
-            <p className="text-xs text-[#6B7280]">{currentUser?.role}</p>
+            <p className="text-sm font-semibold text-white">{currentUser?.name}</p>
+            <p className="text-xs text-white/80">{currentUser?.role}</p>
           </div>
         </div>
       </div>

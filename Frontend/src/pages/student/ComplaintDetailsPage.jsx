@@ -2,6 +2,7 @@ import { ArrowLeft, CalendarDays, MapPin, Tag } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import LoadingState from '../../components/LoadingState'
+import ComplaintAttachments from '../../components/ComplaintAttachments'
 import StatusBadge from '../../components/StatusBadge'
 import useComplaints from '../../hooks/useComplaints'
 import { formatDateTime } from '../../services/normalize'
@@ -81,10 +82,14 @@ export default function ComplaintDetailsPage() {
             {complaint.description ||
               'This demonstration complaint does not include a full description yet.'}
           </p>
-          <div className="mt-6 grid gap-4 border-t border-[#E5E7EB] pt-5 sm:grid-cols-3">
+          <div className="mt-6 grid gap-4 border-t border-[#E5E7EB] pt-5 sm:grid-cols-2">
             <div className="flex gap-2 text-sm text-[#6B7280]">
               <Tag size={17} className="shrink-0 text-[#C62828]" />
-              <span>{complaint.category}</span>
+              <span>{complaint.department?.name || 'Department not available'}</span>
+            </div>
+            <div className="text-sm text-[#6B7280]">
+              <span className="font-semibold text-[#1F2937]">Priority:</span>{' '}
+              {complaint.priority}
             </div>
             <div className="flex gap-2 text-sm text-[#6B7280]">
               <CalendarDays size={17} className="shrink-0 text-[#C62828]" />
@@ -94,11 +99,12 @@ export default function ComplaintDetailsPage() {
               <MapPin size={17} className="shrink-0 text-[#C62828]" />
               <span>{complaint.location || 'Location not provided'}</span>
             </div>
-            <div className="flex gap-2 text-sm text-[#6B7280] sm:col-span-3">
+            <div className="flex gap-2 text-sm text-[#6B7280] sm:col-span-2">
               <span className="font-semibold text-[#1F2937]">Assigned to:</span>
               <span>{complaint.assignedStaff}</span>
             </div>
           </div>
+          <ComplaintAttachments attachments={complaint.attachments} />
         </section>
 
         <section className="rounded-2xl border border-[#E5E7EB] bg-white p-6">

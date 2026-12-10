@@ -4,8 +4,8 @@ import {
   FileQuestion,
   LifeBuoy,
 } from 'lucide-react'
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import LoadingState from '../../components/LoadingState'
 import Button from '../../components/Button'
 import StatCard from '../../components/StatCard'
@@ -16,8 +16,18 @@ import useAuth from '../../hooks/useAuth'
 export default function StudentDashboardPage() {
   const { complaints, dashboard, error, isLoading } = useComplaints()
   const { currentUser } = useAuth()
+  const location = useLocation()
   const myComplaints = complaints
   const [actionMessage, setActionMessage] = useState('')
+
+  useEffect(() => {
+    if (isLoading || location.hash !== '#recent-complaints') return
+    document.getElementById('recent-complaints')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    })
+  }, [isLoading, location.hash, location.key])
+
   const statistics = [
     { label: 'Total complaints', value: dashboard?.totalComplaints || 0, description: 'All submitted concerns', tone: 'red' },
     { label: 'Under review', value: dashboard?.complaintsByStatus?.Pending || 0, description: 'Awaiting a response', tone: 'amber' },
@@ -89,7 +99,7 @@ export default function StudentDashboardPage() {
 
       <section
         id="recent-complaints"
-        className="rounded-2xl border border-[#E5E7EB] bg-white"
+        className="scroll-mt-24 rounded-2xl border border-[#E5E7EB] bg-white"
         aria-labelledby="recent-complaints-heading"
       >
         <div className="flex flex-col gap-3 border-b border-[#E5E7EB] p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -113,7 +123,7 @@ export default function StudentDashboardPage() {
             <thead className="bg-[#FAFAFA] text-xs uppercase tracking-wide text-[#6B7280]">
               <tr>
                 <th className="px-5 py-3 font-semibold">Complaint</th>
-                <th className="px-5 py-3 font-semibold">Category</th>
+                <th className="px-5 py-3 font-semibold">Department</th>
                 <th className="px-5 py-3 font-semibold">Date</th>
                 <th className="px-5 py-3 font-semibold">Priority</th>
                 <th className="px-5 py-3 font-semibold">Status</th>
@@ -126,7 +136,7 @@ export default function StudentDashboardPage() {
                     <p className="font-semibold text-[#1F2937]">{complaint.title}</p>
                     <p className="mt-1 text-xs text-[#6B7280]">{complaint.reference}</p>
                   </td>
-                  <td className="px-5 py-4 text-[#6B7280]">{complaint.category}</td>
+                  <td className="px-5 py-4 text-[#6B7280]">{complaint.department?.name || '—'}</td>
                   <td className="px-5 py-4 text-[#6B7280]">{complaint.date}</td>
                   <td className="px-5 py-4 text-[#6B7280]">{complaint.priority}</td>
                   <td className="px-5 py-4">

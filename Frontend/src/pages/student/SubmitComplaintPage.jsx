@@ -1,14 +1,17 @@
 import { Paperclip, Send, UploadCloud } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import ActionFeedback from '../../components/ActionFeedback'
 import Button from '../../components/Button'
 import FormField from '../../components/FormField'
-import { complaintCategories } from '../../data/staff'
+import useActionFeedback from '../../hooks/useActionFeedback'
 import useComplaints from '../../hooks/useComplaints'
+import { apiRequest } from '../../services/api'
 
 const initialForm = {
-  title: '',
-  category: '',
+  departmentId: '',
+  subcategoryId: '',
+  priority: '',
   description: '',
   location: '',
   attachment: null,
@@ -17,16 +20,34 @@ const initialForm = {
 export default function SubmitComplaintPage() {
   const navigate = useNavigate()
   const { addComplaint } = useComplaints()
+  const { clearFeedback, feedbacks, showError, showSuccess } = useActionFeedback()
+  const attachmentInput = useRef(null)
+  const attachmentPreviewUrl = useRef('')
   const [form, setForm] = useState(initialForm)
+  const [previewUrl, setPreviewUrl] = useState('')
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
-  const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [subcategories, setSubcategories] = useState([])
+  const [departments, setDepartments] = useState([])
+
+  useEffect(() => {
+    apiRequest('/complaints/routing-options').then((routingData) => {
+      setSubcategories(routingData.subcategories || [])
+      setDepartments(routingData.departments || [])
+    }).catch((requestError) => setError(requestError.message))
+  }, [])
+
+  useEffect(() => () => {
+    if (attachmentPreviewUrl.current) {
+      URL.revokeObjectURL(attachmentPreviewUrl.current)
+    }
+  }, [])
 
   function updateField(field, value) {
     setForm((currentForm) => {
-      if (field === 'category') {
-        return { ...currentForm, category: value }
+      if (field === 'departmentId') {
+        return { ...currentForm, departmentId: value, subcategoryId: '' }
       }
       return { ...currentForm, [field]: value }
     })
@@ -34,15 +55,28 @@ export default function SubmitComplaintPage() {
     setError('')
   }
 
+  function updateAttachment(file) {
+    if (attachmentPreviewUrl.current) {
+      URL.revokeObjectURL(attachmentPreviewUrl.current)
+    }
+    attachmentPreviewUrl.current = file ? URL.createObjectURL(file) : ''
+    setPreviewUrl(attachmentPreviewUrl.current)
+    updateField('attachment', file)
+  }
+
   function validate() {
     const nextErrors = {}
 
-    if (!form.title.trim()) nextErrors.title = 'A complaint title is required.'
-    if (!form.category) nextErrors.category = 'Select a complaint category.'
+    if (!form.departmentId) nextErrors.departmentId = 'Select a department.'
+    if (!form.subcategoryId) nextErrors.subcategoryId = 'Select a subcategory.'
+    if (!form.priority) nextErrors.priority = 'Select a priority.'
     if (form.description.trim().length < 20) {
       nextErrors.description = 'Please provide at least 20 characters.'
     }
     if (!form.location.trim()) nextErrors.location = 'Add the relevant location.'
+    if (form.attachment && form.attachment.size > 5 * 1024 * 1024) {
+      nextErrors.attachment = 'Choose an image that is 5 MB or smaller.'
+    }
 
     return nextErrors
   }
@@ -55,15 +89,20 @@ export default function SubmitComplaintPage() {
     if (Object.keys(nextErrors).length) return
 
     setSubmitting(true)
-    setMessage('')
+    clearFeedback('submit')
     setError('')
     try {
       await addComplaint(form)
       setSubmitting(false)
-      setMessage('Complaint submitted and routed to the relevant team Supervisor. It is now available in your complaint list.')
+      showSuccess(
+        'submit',
+        'Complaint submitted and routed to the selected department Supervisor.',
+      )
+      updateAttachment(null)
       setForm(initialForm)
+      if (attachmentInput.current) attachmentInput.current.value = ''
     } catch (requestError) {
-      setError(requestError.message)
+      showError('submit', requestError.message)
     } finally {
       setSubmitting(false)
     }
@@ -87,39 +126,83 @@ export default function SubmitComplaintPage() {
         className="space-y-6 rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-8"
         noValidate
       >
-        <FormField
-          id="complaint-title"
-          label="Complaint title"
-          placeholder="For example: Classroom projector not working"
-          value={form.title}
-          onChange={(event) => updateField('title', event.target.value)}
-          error={errors.title}
-        />
         <div>
           <label
-            htmlFor="complaint-category"
+            htmlFor="complaint-department"
             className="mb-2 block text-sm font-semibold text-[#1F2937]"
           >
-            Category
+            Department
           </label>
           <select
-            id="complaint-category"
-            value={form.category}
-            onChange={(event) => updateField('category', event.target.value)}
+            id="complaint-department"
+            value={form.departmentId}
+            onChange={(event) => updateField('departmentId', event.target.value)}
             className={`h-12 w-full rounded-xl border bg-white px-4 text-sm text-[#1F2937] outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15 ${
-              errors.category ? 'border-red-500' : 'border-[#E5E7EB]'
+              errors.departmentId ? 'border-red-500' : 'border-[#E5E7EB]'
             }`}
           >
-            <option value="">Select a category</option>
-            {complaintCategories.map(({ category }) => (
-              <option key={category} value={category}>
-                {category}
+            <option value="">Select a department</option>
+            {departments.map((department) => (
+              <option key={department._id} value={department._id}>{department.name}</option>
+            ))}
+          </select>
+          {errors.departmentId && (
+            <p className="mt-1.5 text-xs text-red-600" role="alert">{errors.departmentId}</p>
+          )}
+        </div>
+        <div>
+          <label
+            htmlFor="complaint-subcategory"
+            className="mb-2 block text-sm font-semibold text-[#1F2937]"
+          >
+            Subcategory
+          </label>
+          <select
+            id="complaint-subcategory"
+            value={form.subcategoryId}
+            onChange={(event) => updateField('subcategoryId', event.target.value)}
+            disabled={!form.departmentId}
+            className={`h-12 w-full rounded-xl border bg-white px-4 text-sm text-[#1F2937] outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15 ${
+              errors.subcategoryId ? 'border-red-500' : 'border-[#E5E7EB]'
+            }`}
+          >
+            <option value="">Select a subcategory</option>
+            {subcategories.filter((subcategory) => String(subcategory.department?._id) === form.departmentId).map((subcategory) => (
+              <option key={subcategory._id} value={subcategory._id}>
+                {subcategory.name}
               </option>
             ))}
           </select>
-          {errors.category && (
+          {errors.subcategoryId && (
             <p className="mt-1.5 text-xs text-red-600" role="alert">
-              {errors.category}
+              {errors.subcategoryId}
+            </p>
+          )}
+        </div>
+        <div>
+          <label
+            htmlFor="complaint-priority"
+            className="mb-2 block text-sm font-semibold text-[#1F2937]"
+          >
+            Priority
+          </label>
+          <select
+            id="complaint-priority"
+            required
+            value={form.priority}
+            onChange={(event) => updateField('priority', event.target.value)}
+            className={`h-12 w-full rounded-xl border bg-white px-4 text-sm text-[#1F2937] outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15 ${
+              errors.priority ? 'border-red-500' : 'border-[#E5E7EB]'
+            }`}
+          >
+            <option value="">Select a priority</option>
+            <option value="Low">Low</option>
+            <option value="Medium">Medium</option>
+            <option value="High">High</option>
+          </select>
+          {errors.priority && (
+            <p className="mt-1.5 text-xs text-red-600" role="alert">
+              {errors.priority}
             </p>
           )}
         </div>
@@ -132,13 +215,13 @@ export default function SubmitComplaintPage() {
           </label>
           <input
             id="complaint-assignment"
-            value={form.category ? 'Assigned automatically to the category team Supervisor' : ''}
+            value={form.subcategoryId ? `Assigned automatically to ${departments.find((department) => department._id === form.departmentId)?.name || 'the department'} Supervisor` : ''}
             readOnly
-            placeholder="Select a category to route to its Supervisor"
+            placeholder="Select a department and subcategory to route your complaint"
             className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-4 text-sm text-[#4B5563]"
           />
           <p className="mt-1.5 text-xs text-[#6B7280]">
-            The team Supervisor receives your complaint and assigns a Staff Member.
+            The department Supervisor receives your complaint and assigns a Staff Member.
           </p>
         </div>
         <div>
@@ -187,6 +270,13 @@ export default function SubmitComplaintPage() {
           >
             Attachment <span className="font-normal text-[#9CA3AF]">(optional)</span>
           </label>
+          {form.attachment && previewUrl && (
+            <img
+              src={previewUrl}
+              alt="Selected complaint attachment preview"
+              className="mb-3 max-h-40 max-w-48 rounded-xl border border-[#E5E7EB] object-contain"
+            />
+          )}
           <label
             htmlFor="complaint-attachment"
             className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#D1D5DB] px-5 py-7 text-center hover:border-[#C62828] hover:bg-[#FFF1F1]"
@@ -196,20 +286,52 @@ export default function SubmitComplaintPage() {
               Choose an image
             </span>
             <span className="mt-1 text-xs text-[#6B7280]">
-              Image uploads are unavailable until secure storage is configured.
+              PNG or JPEG, up to 5 MB.
             </span>
             <input
               id="complaint-attachment"
               type="file"
               accept="image/png,image/jpeg"
-              disabled
+              disabled={submitting}
+              ref={attachmentInput}
+              onChange={(event) => {
+                const file = event.target.files?.[0] || null
+                if (file && !['image/png', 'image/jpeg'].includes(file.type)) {
+                  updateAttachment(null)
+                  setErrors((currentErrors) => ({
+                    ...currentErrors,
+                    attachment: 'Choose a PNG or JPEG image.',
+                  }))
+                  event.target.value = ''
+                  return
+                }
+                updateAttachment(file)
+              }}
               className="sr-only"
             />
           </label>
-          {form.attachment && (
-            <p className="mt-2 flex items-center gap-2 text-xs text-[#6B7280]">
-              <Paperclip size={14} /> {form.attachment.name}
+          {errors.attachment && (
+            <p className="mt-1.5 text-xs text-red-600" role="alert">
+              {errors.attachment}
             </p>
+          )}
+          {form.attachment && (
+            <>
+              <p className="mt-2 flex items-center gap-2 text-xs text-[#6B7280]">
+                <Paperclip size={14} /> {form.attachment.name}
+                <button
+                  type="button"
+                  disabled={submitting}
+                  className="font-semibold text-[#C62828] hover:text-[#A61B1B] disabled:opacity-50"
+                  onClick={() => {
+                    updateAttachment(null)
+                    if (attachmentInput.current) attachmentInput.current.value = ''
+                  }}
+                >
+                  Remove
+                </button>
+              </p>
+            </>
           )}
         </div>
         <div className="flex flex-col-reverse gap-3 border-t border-[#E5E7EB] pt-6 sm:flex-row sm:justify-end">
@@ -223,17 +345,10 @@ export default function SubmitComplaintPage() {
             {submitting ? 'Submitting complaint…' : 'Submit Complaint'}
           </Button>
         </div>
+        <ActionFeedback feedback={feedbacks.submit} />
         {error && (
           <p className="rounded-xl bg-red-50 p-4 text-sm leading-6 text-red-700" role="alert">
             {error}
-          </p>
-        )}
-        {message && (
-          <p
-            className="rounded-xl bg-[#FFF1F1] p-4 text-sm leading-6 text-[#A61B1B]"
-            role="status"
-          >
-            {message}
           </p>
         )}
       </form>

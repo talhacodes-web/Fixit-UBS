@@ -7,6 +7,7 @@ const {
   teamByCategory,
   teamIds,
 } = require('../constants/complaintCategories')
+const { complaintPriorities } = require('../constants/complaintPriorities')
 const { hashPassword } = require('../utils/password.util')
 const createHttpError = require('../utils/httpError.util')
 const {
@@ -24,7 +25,6 @@ const complaintStatuses = Object.freeze([
   'Resolved',
   'Rejected',
 ])
-const complaintPriorities = Object.freeze(['Low', 'Medium', 'High'])
 const defaultPageSize = 25
 const maximumPageSize = 100
 
@@ -46,6 +46,13 @@ function getComplaintFilter(query) {
     }
   }
   if (query.priority) filter.priority = query.priority
+  if (query.department) filter.department = query.department
+  if (query.subcategory) filter.subcategory = query.subcategory
+  if (query.dateFrom || query.dateTo) {
+    filter.createdAt = {}
+    if (query.dateFrom) filter.createdAt.$gte = new Date(query.dateFrom)
+    if (query.dateTo) filter.createdAt.$lte = new Date(query.dateTo)
+  }
   if (query.assignedStaff) filter.assignedStaff = query.assignedStaff
   if (query.assignedSupervisor) {
     filter.assignedSupervisor = query.assignedSupervisor
@@ -76,6 +83,8 @@ function complaintPopulation(query) {
     .populate('assignedSupervisor', 'name email role teamId isActive')
     .populate('assignedStaffMember', 'name email role teamId supervisorId isActive')
     .populate('resolvedBy', 'name role')
+    .populate('department', 'name code isActive')
+    .populate('subcategory', 'name isActive')
     .populate('statusHistory.updatedBy', 'name role')
     .populate('resolutionNotesHistory.addedBy', 'name role')
     .populate('assignmentHistory.previousStaff', 'name role assignedCategories')
@@ -247,89 +256,6 @@ async function updateComplaintStatus(adminId, complaintId, input) {
     } catch (rollbackError) {
       error.rollbackError = rollbackError
     }
-    throw error
-  }
-
-  return complaint
-}
-
-async function reassignComplaint(adminId, complaintId, input) {
-  const complaint = await Complaint.findById(complaintId)
-  if (!complaint) throw createHttpError(404, 'Complaint was not found.')
-
-  const newStaff = await User.findOne({
-    _id: input.staffId,
-    role: 'Staff',
-    isActive: true,
-  }).select('name assignedCategories isActive')
-  if (!newStaff) {
-    throw createHttpError(404, 'Active Staff account was not found.')
-  }
-  if (String(complaint.assignedStaff) === String(newStaff._id)) {
-    throw createHttpError(409, 'Complaint is already assigned to this Staff account.')
-  }
-
-  const categoryMatches = newStaff.assignedCategories.includes(complaint.category)
-  if (!categoryMatches && !input.overrideCategory) {
-    throw createHttpError(
-      409,
-      'Staff account is not assigned to this complaint category. Confirm an Admin override to continue.',
-    )
-  }
-
-  const previousStaff = complaint.assignedStaff
-  const previousHistoryLength = complaint.assignmentHistory.length
-  complaint.assignedStaff = newStaff._id
-  complaint.assignmentHistory.push({
-    previousStaff,
-    newStaff: newStaff._id,
-    changedBy: adminId,
-    note: input.note || (categoryMatches ? undefined : 'Admin category override.'),
-  })
-
-  const notifications = [
-    {
-      recipient: newStaff._id,
-      title: 'Complaint assigned to your team',
-      message: `${complaint.title} has been assigned to you.`,
-      relatedComplaint: complaint._id,
-    },
-    ...(previousStaff
-      ? [
-          {
-            recipient: previousStaff,
-            title: 'Complaint reassigned',
-            message: `${complaint.title} has been reassigned to another Staff account.`,
-            relatedComplaint: complaint._id,
-          },
-        ]
-      : []),
-  ]
-  if (complaint.assignedSupervisor) {
-    notifications.push({
-      recipient: complaint.assignedSupervisor,
-      title: 'Complaint assignment updated by Admin',
-      message: `${complaint.title} was reassigned by an administrator.`,
-      relatedComplaint: complaint._id,
-    })
-  }
-
-  let complaintSaved = false
-  try {
-    await complaint.save()
-    complaintSaved = true
-    await insertNotificationBatch(notifications)
-  } catch (error) {
-    if (complaintSaved) {
-      complaint.assignedStaff = previousStaff
-      complaint.assignmentHistory.splice(previousHistoryLength)
-      try {
-        await complaint.save()
-      } catch (rollbackError) {
-        error.rollbackError = rollbackError
-      }
-    }
-
     throw error
   }
 
@@ -720,128 +646,6 @@ async function updateTeamAccount(accountId, input) {
   return account
 }
 
-async function reassignTeamComplaint(adminId, complaintId, input) {
-  if (!Object.hasOwn(input, 'staffMemberId')) {
-    throw createHttpError(400, 'Provide a Staff Member ID or null to unassign.')
-  }
-  const complaint = await Complaint.findById(complaintId)
-  if (!complaint) throw createHttpError(404, 'Complaint was not found.')
-
-  const team = getTeamForCategory(complaint.category)
-  const supervisor = await findActiveSupervisor(team.id)
-  let staffMember = null
-  if (input.staffMemberId !== null) {
-    staffMember = await User.findOne({
-      _id: input.staffMemberId,
-      role: 'Staff Member',
-      teamId: team.id,
-      supervisorId: supervisor._id,
-      isActive: true,
-    }).select('_id name email')
-    if (!staffMember) {
-      throw createHttpError(
-        404,
-        'Active Staff Member was not found in the complaint team.',
-      )
-    }
-  }
-  if (
-    String(complaint.assignedSupervisor) === String(supervisor._id) &&
-    String(complaint.assignedStaffMember || '') ===
-      String(staffMember?._id || '')
-  ) {
-    throw createHttpError(409, 'Complaint already has this assignment.')
-  }
-
-  const previousSupervisor = complaint.assignedSupervisor
-  const previousStaffMember = complaint.assignedStaffMember
-  const previousHistoryLength = complaint.assignmentHistory.length
-  complaint.assignedSupervisor = supervisor._id
-  complaint.assignedStaffMember = staffMember?._id
-  complaint.assignmentHistory.push({
-    previousSupervisor,
-    newSupervisor: supervisor._id,
-    previousStaffMember,
-    newStaffMember: staffMember?._id,
-    changedBy: adminId,
-    note: input.note,
-  })
-
-  const notifications = [
-    {
-      recipient: complaint.submittedBy,
-      title: 'Complaint assignment updated',
-      message: `${complaint.title} was reassigned by an administrator.`,
-      relatedComplaint: complaint._id,
-    },
-    {
-      recipient: supervisor._id,
-      title: 'Team complaint assignment updated',
-      message: `${complaint.title} is assigned to the ${team.name}.`,
-      relatedComplaint: complaint._id,
-    },
-  ]
-  if (
-    previousSupervisor &&
-    String(previousSupervisor) !== String(supervisor._id)
-  ) {
-    notifications.push({
-      recipient: previousSupervisor,
-      title: 'Complaint reassigned to another Supervisor',
-      message: `${complaint.title} was reassigned by an administrator.`,
-      relatedComplaint: complaint._id,
-    })
-  }
-  if (staffMember) {
-    notifications.push({
-      recipient: staffMember._id,
-      title: 'Complaint assigned to you',
-      message: `${complaint.title} was assigned to you by an administrator.`,
-      relatedComplaint: complaint._id,
-    })
-  }
-  if (
-    previousStaffMember &&
-    String(previousStaffMember) !== String(staffMember?._id || '')
-  ) {
-    notifications.push({
-      recipient: previousStaffMember,
-      title: 'Complaint reassigned',
-      message: `${complaint.title} was reassigned by an administrator.`,
-      relatedComplaint: complaint._id,
-    })
-  }
-
-  let complaintSaved = false
-  try {
-    await complaint.save()
-    complaintSaved = true
-    const otherAdminIds = await getActiveAdminIds(adminId)
-    notifications.push(
-      ...otherAdminIds.map((recipient) => ({
-        recipient,
-        title: 'Team complaint assignment updated',
-        message: `${complaint.title} was reassigned by an administrator.`,
-        relatedComplaint: complaint._id,
-      })),
-    )
-    await insertNotificationBatch(notifications)
-  } catch (error) {
-    if (complaintSaved) {
-      complaint.assignedSupervisor = previousSupervisor
-      complaint.assignedStaffMember = previousStaffMember
-      complaint.assignmentHistory.splice(previousHistoryLength)
-      try {
-        await complaint.save()
-      } catch (rollbackError) {
-        error.rollbackError = rollbackError
-      }
-    }
-    throw error
-  }
-  return getAdminComplaint(complaint._id)
-}
-
 async function createStaffAccount(input) {
   const assignedCategories = normalizeCategories(input.assignedCategories)
   await assertCategoriesAvailable(assignedCategories)
@@ -948,8 +752,6 @@ module.exports = {
   getAdminTeams,
   markAllAdminNotificationsRead,
   markAdminNotificationRead,
-  reassignComplaint,
-  reassignTeamComplaint,
   updateComplaintStatus,
   updateStaffAccount,
   updateTeamAccount,

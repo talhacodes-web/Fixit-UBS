@@ -18,7 +18,12 @@ export default function StudentComplaintsPage() {
     const matchingComplaints = complaints.filter((complaint) => {
       const matchesQuery =
         !normalizedQuery ||
-        [complaint.reference, complaint.id, complaint.title, complaint.category].some((value) =>
+        [
+          complaint.reference,
+          complaint.id,
+          complaint.title,
+          complaint.department?.name,
+        ].some((value) =>
           String(value || '').toLowerCase().includes(normalizedQuery),
         )
       const matchesStatus =
@@ -63,7 +68,7 @@ export default function StudentComplaintsPage() {
             />
             <input
               type="search"
-              placeholder="Search by title, category, or complaint ID"
+              placeholder="Search by title, department, or complaint ID"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               className="h-11 w-full rounded-xl border border-[#E5E7EB] pl-10 pr-4 text-sm outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15"
@@ -105,7 +110,7 @@ export default function StudentComplaintsPage() {
               <thead className="bg-[#FAFAFA] text-xs uppercase tracking-wide text-[#6B7280]">
                 <tr>
                   <th className="px-5 py-3 font-semibold">Complaint</th>
-                  <th className="px-5 py-3 font-semibold">Category</th>
+                  <th className="px-5 py-3 font-semibold">Department</th>
                   <th className="px-5 py-3 font-semibold">Date</th>
                   <th className="px-5 py-3 font-semibold">Status</th>
                   <th className="px-5 py-3 font-semibold">
@@ -120,7 +125,7 @@ export default function StudentComplaintsPage() {
                       <p className="font-semibold text-[#1F2937]">{complaint.title}</p>
                       <p className="mt-1 text-xs text-[#6B7280]">{complaint.reference}</p>
                     </td>
-                    <td className="px-5 py-4 text-[#6B7280]">{complaint.category}</td>
+                    <td className="px-5 py-4 text-[#6B7280]">{complaint.department?.name || '—'}</td>
                     <td className="px-5 py-4 text-[#6B7280]">{complaint.date}</td>
                     <td className="px-5 py-4">
                       <StatusBadge tone={complaint.statusTone}>

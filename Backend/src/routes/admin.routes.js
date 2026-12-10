@@ -3,9 +3,7 @@ const { body, param, query } = require('express-validator')
 const {
   addStaff,
   addTeamAccount,
-  changeComplaintAssignment,
   changeComplaintStatus,
-  changeTeamComplaintAssignment,
   editStaff,
   editTeamAccount,
   getComplaintDetails,
@@ -36,9 +34,37 @@ const {
   complaintStatuses,
 } = require('../services/admin.service')
 const validatePassword = require('../validators/password.validator')
+const isAuthorizedStudentEmail = require('../validators/studentEmail.validator')
+const {
+  createAccountEndpoint,
+  createDepartmentEndpoint,
+  listAccountsEndpoint,
+  setAccountPasswordEndpoint,
+  listDepartmentsEndpoint,
+  updateAccountEndpoint,
+  updateDepartmentEndpoint,
+  deleteDepartmentEndpoint,
+  deleteAccountEndpoint,
+  listSubcategoriesEndpoint,
+  createSubcategoryEndpoint,
+  updateSubcategoryEndpoint,
+  deleteSubcategoryEndpoint,
+} = require('../controllers/adminManagement.controller')
+const rateLimit = require('express-rate-limit')
 
 const router = express.Router()
 router.use(requireAuth, authorizeRoles('Admin'))
+
+const passwordResetLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many password reset requests. Please try again later.',
+  },
+})
 
 function validateBodyFields(req, allowedFields, requireFields = false) {
   if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
@@ -83,6 +109,10 @@ const complaintFilterRules = [
   query('assignedSupervisor').optional().isMongoId(),
   query('assignedStaffMember').optional().isMongoId(),
   query('teamId').optional().isIn(teamIds),
+  query('department').optional().isMongoId(),
+  query('subcategory').optional().isMongoId(),
+  query('dateFrom').optional().isISO8601(),
+  query('dateTo').optional().isISO8601(),
   query('student').optional().isMongoId(),
 ]
 const staffComplaintFilterRules = [
@@ -94,6 +124,137 @@ const staffComplaintFilterRules = [
 ]
 
 router.get('/dashboard', getDashboard)
+router.get('/departments', paginationRules, validateRequest, listDepartmentsEndpoint)
+router.post(
+  '/departments',
+  verifyRequestOrigin,
+  body('name').isString().trim().isLength({ min: 2, max: 100 }),
+  body('code').isString().trim().isLength({ min: 2, max: 30 }),
+  body('description').optional().isString().trim().isLength({ max: 2000 }),
+  body('supervisorId').optional().isMongoId(),
+  body('isActive').optional().isBoolean().toBoolean(),
+  body().custom((_, { req }) =>
+    validateBodyFields(req, ['name', 'code', 'description', 'supervisorId', 'isActive']),
+  ),
+  validateRequest,
+  createDepartmentEndpoint,
+)
+router.patch(
+  '/departments/:departmentId',
+  verifyRequestOrigin,
+  param('departmentId').isMongoId(),
+  body('name').optional().isString().trim().isLength({ min: 2, max: 100 }),
+  body('code').optional().isString().trim().isLength({ min: 2, max: 30 }),
+  body('description').optional().isString().trim().isLength({ max: 2000 }),
+  body('supervisorId').optional().isMongoId(),
+  body('isActive').optional().isBoolean().toBoolean(),
+  body().custom((_, { req }) =>
+    validateBodyFields(
+      req,
+      ['name', 'code', 'description', 'supervisorId', 'isActive'],
+      true,
+    ),
+  ),
+  validateRequest,
+  updateDepartmentEndpoint,
+)
+
+router.delete(
+  '/departments/:departmentId',
+  verifyRequestOrigin,
+  param('departmentId').isMongoId(),
+  validateRequest,
+  deleteDepartmentEndpoint,
+)
+
+router.get('/accounts', paginationRules, validateRequest, listAccountsEndpoint)
+router.post(
+  '/accounts',
+  verifyRequestOrigin,
+  body('name').isString().trim().isLength({ min: 2, max: 100 }),
+  body('email').isEmail().normalizeEmail(),
+  body('email')
+    .if((_, { req }) => req.body.role === 'Student')
+    .custom(isAuthorizedStudentEmail)
+    .withMessage('Use an authorized UVAS student email address.'),
+  body('role').isIn(['Student', 'Supervisor', 'Staff Member']),
+  body('departmentId')
+    .if((_, { req }) => req.body.role !== 'Student')
+    .isMongoId(),
+  validatePassword('password'),
+  body().custom((_, { req }) =>
+    validateBodyFields(req, ['name', 'email', 'role', 'departmentId', 'password']),
+  ),
+  validateRequest,
+  createAccountEndpoint,
+)
+router.patch(
+  '/accounts/:accountId',
+  verifyRequestOrigin,
+  validAccountId,
+  body('name').optional().isString().trim().isLength({ min: 2, max: 100 }),
+  body('studentId').optional({ nullable: true }).isString().trim().isLength({ max: 50 }),
+  body('email').optional().isEmail().normalizeEmail(),
+  body('departmentId').optional().isMongoId(),
+  body('isActive').optional().isBoolean().toBoolean(),
+  body().custom((_, { req }) =>
+    validateBodyFields(req, ['name', 'email', 'studentId', 'departmentId', 'isActive'], true),
+  ),
+  validateRequest,
+  updateAccountEndpoint,
+)
+router.delete(
+  '/accounts/:accountId',
+  verifyRequestOrigin,
+  validAccountId,
+  validateRequest,
+  deleteAccountEndpoint,
+)
+router.post(
+  '/accounts/:accountId/reset-password',
+  verifyRequestOrigin,
+  passwordResetLimiter,
+  validAccountId,
+  validatePassword('newPassword'),
+  body().custom((_, { req }) => validateBodyFields(req, ['newPassword'])),
+  validateRequest,
+  setAccountPasswordEndpoint,
+)
+
+router.get('/subcategories', paginationRules, validateRequest, listSubcategoriesEndpoint)
+router.post(
+  '/subcategories',
+  verifyRequestOrigin,
+  body('name').isString().trim().isLength({ min: 2, max: 100 }),
+  body('description').optional().isString().trim().isLength({ max: 1000 }),
+  body('departmentId').isMongoId(),
+  body().custom((_, { req }) =>
+    validateBodyFields(req, ['name', 'description', 'departmentId']),
+  ),
+  validateRequest,
+  createSubcategoryEndpoint,
+)
+router.patch(
+  '/subcategories/:subcategoryId',
+  verifyRequestOrigin,
+  param('subcategoryId').isMongoId(),
+  body('name').optional().isString().trim().isLength({ min: 2, max: 100 }),
+  body('description').optional().isString().trim().isLength({ max: 1000 }),
+  body('departmentId').optional().isMongoId(),
+  body('isActive').optional().isBoolean().toBoolean(),
+  body().custom((_, { req }) =>
+    validateBodyFields(req, ['name', 'description', 'departmentId', 'isActive'], true),
+  ),
+  validateRequest,
+  updateSubcategoryEndpoint,
+)
+router.delete(
+  '/subcategories/:subcategoryId',
+  verifyRequestOrigin,
+  param('subcategoryId').isMongoId(),
+  validateRequest,
+  deleteSubcategoryEndpoint,
+)
 router.get('/complaints', complaintFilterRules, validateRequest, listComplaints)
 router.get(
   '/complaints/:complaintId',
@@ -113,35 +274,6 @@ router.patch(
   validateRequest,
   changeComplaintStatus,
 )
-router.patch(
-  '/complaints/:complaintId/reassign',
-  verifyRequestOrigin,
-  validComplaintId,
-  body('staffId').isMongoId().withMessage('Staff ID is invalid.'),
-  body('overrideCategory').optional().isBoolean().toBoolean(),
-  body('note').optional().isString().trim().isLength({ max: 1000 }),
-  body().custom((_, { req }) =>
-    validateBodyFields(req, ['staffId', 'overrideCategory', 'note']),
-  ),
-  validateRequest,
-  changeComplaintAssignment,
-)
-router.patch(
-  '/complaints/:complaintId/reassign-team',
-  verifyRequestOrigin,
-  validComplaintId,
-  body('staffMemberId').optional({ nullable: true }).isMongoId(),
-  body('note').optional().isString().trim().isLength({ max: 1000 }),
-  body().custom((_, { req }) => {
-    if (!Object.hasOwn(req.body || {}, 'staffMemberId')) {
-      throw new Error('Provide a Staff Member ID or null to unassign.')
-    }
-    return validateBodyFields(req, ['staffMemberId', 'note'])
-  }),
-  validateRequest,
-  changeTeamComplaintAssignment,
-)
-
 router.get('/teams', listTeams)
 router.get(
   '/teams/:teamId/complaints',

@@ -24,7 +24,11 @@ const teams = Object.freeze([
   {
     category: 'Furniture Problems',
     memberAccounts: [
-      { name: 'Furniture Staff Member 1', email: '2020-FTS-001@uvas.edu.pk' },
+      {
+        name: 'Furniture Staff Member 1',
+        email: '2020-FTS-001@uvas.edu.pk',
+        emailEnvironmentKey: 'INITIAL_FURNITURE_MEMBER_1_EMAIL',
+      },
       { name: 'Furniture Staff Member 2', email: '2020-FTS-002@uvas.edu.pk' },
       { name: 'Furniture Staff Member 3', email: '2020-FTS-003@uvas.edu.pk' },
       { name: 'Furniture Staff Member 4', email: '2020-FTS-004@uvas.edu.pk' },

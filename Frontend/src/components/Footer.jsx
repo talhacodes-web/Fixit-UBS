@@ -3,7 +3,7 @@ import Logo from './Logo'
 
 export default function Footer() {
   return (
-    <footer className="bg-[#1F2937] text-white">
+    <footer className="bg-[#C62828] text-white">
       <div className="mx-auto grid max-w-7xl gap-10 px-5 py-12 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr] lg:px-8">
         <div>
           <Logo light />
@@ -15,16 +15,15 @@ export default function Footer() {
         <div>
           <h3 className="font-semibold">Explore</h3>
           <div className="mt-4 flex flex-col gap-3 text-sm text-slate-300">
-            <Link to="/#features">Features</Link>
-            <Link to="/#how-it-works">How It Works</Link>
-            <Link to="/#about">About</Link>
+            <Link className="hover:text-white" to="/#features">Features</Link>
+            <Link className="hover:text-white" to="/#how-it-works">How It Works</Link>
+            <Link className="hover:text-white" to="/#about">About</Link>
           </div>
         </div>
         <div>
           <h3 className="font-semibold">Account</h3>
           <div className="mt-4 flex flex-col gap-3 text-sm text-slate-300">
-            <Link to="/login">Log in</Link>
-            <Link to="/signup">Create an account</Link>
+            <Link className="hover:text-white" to="/login">Log in</Link>
           </div>
         </div>
       </div>

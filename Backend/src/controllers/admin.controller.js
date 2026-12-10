@@ -14,8 +14,6 @@ const {
   getAdminTeams,
   markAllAdminNotificationsRead,
   markAdminNotificationRead,
-  reassignComplaint,
-  reassignTeamComplaint,
   updateComplaintStatus,
   updateStaffAccount,
   updateTeamAccount,
@@ -39,24 +37,6 @@ async function getComplaintDetails(req, res) {
 
 async function changeComplaintStatus(req, res) {
   const complaint = await updateComplaintStatus(
-    req.user._id,
-    req.params.complaintId,
-    req.body,
-  )
-  res.status(200).json({ success: true, data: { complaint } })
-}
-
-async function changeComplaintAssignment(req, res) {
-  const complaint = await reassignComplaint(
-    req.user._id,
-    req.params.complaintId,
-    req.body,
-  )
-  res.status(200).json({ success: true, data: { complaint } })
-}
-
-async function changeTeamComplaintAssignment(req, res) {
-  const complaint = await reassignTeamComplaint(
     req.user._id,
     req.params.complaintId,
     req.body,
@@ -144,8 +124,6 @@ async function markAllNotificationsRead(req, res) {
 module.exports = {
   addStaff,
   addTeamAccount,
-  changeTeamComplaintAssignment,
-  changeComplaintAssignment,
   changeComplaintStatus,
   editStaff,
   editTeamAccount,

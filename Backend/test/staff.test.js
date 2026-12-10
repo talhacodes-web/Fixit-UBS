@@ -124,6 +124,7 @@ test('Staff Member responses omit student identity fields and history actors', (
         originalName: 'student-name-and-id.jpg',
         mimeType: 'image/jpeg',
         size: 1024,
+        url: 'https://ik.imagekit.io/test/complaint.jpg',
       },
     ],
   })
@@ -139,7 +140,11 @@ test('Staff Member responses omit student identity fields and history actors', (
     false,
   )
   assert.deepEqual(serialized.attachments, [
-    { mimeType: 'image/jpeg', size: 1024 },
+    {
+      mimeType: 'image/jpeg',
+      size: 1024,
+      url: 'https://ik.imagekit.io/test/complaint.jpg',
+    },
   ])
 })
 

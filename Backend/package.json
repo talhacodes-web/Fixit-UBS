@@ -9,6 +9,8 @@
     "seed": "node scripts/seedInitialAccounts.js",
     "reset-staff-password": "node scripts/resetStaffPassword.js",
     "migrate:supervisor-index": "node scripts/migrateSupervisorIndex.js",
+    "migrate:departments": "node scripts/migrateDepartments.js",
+    "seed:complaint-departments": "node scripts/seedComplaintDepartments.js",
     "test": "node --test"
   },
   "keywords": [],
@@ -23,7 +25,9 @@
     "express-rate-limit": "^8.7.5",
     "express-validator": "^7.3.2",
     "helmet": "^8.3.0",
+    "imagekit": "^6.0.0",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.13.1"
+    "mongoose": "^9.13.1",
+    "multer": "^2.5.0"
   }
 }

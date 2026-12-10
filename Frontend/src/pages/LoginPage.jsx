@@ -1,8 +1,10 @@
 import { Eye, EyeOff, LogIn } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import ActionFeedback from '../components/ActionFeedback'
 import Button from '../components/Button'
 import FormField from '../components/FormField'
+import useActionFeedback from '../hooks/useActionFeedback'
 import AuthLayout from '../layouts/AuthLayout'
 import useAuth from '../hooks/useAuth'
 
@@ -18,8 +20,8 @@ export default function LoginPage() {
   const [errors, setErrors] = useState({})
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [message, setMessage] = useState('')
-  const { authError, currentUser, isLoading: checkingSession, login } = useAuth()
+  const { feedbacks, showError } = useActionFeedback()
+  const { currentUser, isLoading: checkingSession, login } = useAuth()
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -46,12 +48,11 @@ export default function LoginPage() {
     }
 
     setLoading(true)
-    setMessage('')
     try {
       const user = await login(form.email.trim(), form.password, form.role)
-      navigate(getRoleHome(user.role))
+      navigate(getRoleHome(user.role), { replace: true })
     } catch (error) {
-      setMessage(error.message)
+      showError('login', error.message)
     } finally {
       setLoading(false)
     }
@@ -76,7 +77,6 @@ export default function LoginPage() {
             onChange={(event) => {
               const role = event.target.value
               setForm({ ...form, role })
-              setMessage('')
             }}
             className="h-12 w-full rounded-xl border border-[#E5E7EB] bg-white px-4 text-sm outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15"
           >
@@ -99,7 +99,7 @@ export default function LoginPage() {
           error={errors.email}
         />
         <p className="-mt-2 text-xs leading-5 text-[#6B7280]">
-          Only Students can register publicly. Supervisor, Staff Member, and Admin accounts are managed by an administrator.
+          All accounts are created by an authorized administrator.
         </p>
         <div>
           <div className="relative">
@@ -124,50 +124,30 @@ export default function LoginPage() {
               {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           </div>
-          <div className="mt-3 flex items-center justify-between text-xs">
+          <div className="mt-3 flex items-start justify-between gap-3 text-xs">
             <label className="flex items-center gap-2 text-[#6B7280]">
               <input type="checkbox" className="accent-[#C62828]" />
               Remember me
             </label>
-            <button
-              type="button"
-              className="font-semibold text-[#C62828]"
-              onClick={() =>
-                setMessage(
-                  'Password recovery will be available in a future version.',
-                )
-              }
-            >
-              Forgot password?
-            </button>
+            <div className="text-right">
+              <button
+                type="button"
+                className="font-semibold text-[#C62828]"
+                onClick={() =>
+                  showError('recovery', 'Password recovery is not available yet.')
+                }
+              >
+                Forgot password?
+              </button>
+              <ActionFeedback feedback={feedbacks.recovery} />
+            </div>
           </div>
         </div>
         <Button className="w-full" disabled={loading}>
           {loading ? 'Signing in…' : 'Log In'}
         </Button>
-        {message && (
-          <p
-            className="rounded-lg bg-[#FFF1F1] p-3 text-xs leading-5 text-[#A61B1B]"
-            role="status"
-          >
-            {message}
-          </p>
-        )}
-        {!message && authError && (
-          <p
-            className="rounded-lg bg-[#FFF1F1] p-3 text-xs leading-5 text-[#A61B1B]"
-            role="status"
-          >
-            {authError}
-          </p>
-        )}
+        <ActionFeedback feedback={feedbacks.login} />
       </form>
-      {form.role === 'Student' && <p className="mt-7 text-center text-sm text-[#6B7280]">
-        Don&apos;t have an account?{' '}
-        <Link to="/signup" className="font-semibold text-[#C62828]">
-          Sign up
-        </Link>
-      </p>}
     </AuthLayout>
   )
 }

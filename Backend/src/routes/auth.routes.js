@@ -2,13 +2,12 @@ const express = require('express')
 const rateLimit = require('express-rate-limit')
 const { body } = require('express-validator')
 const validatePassword = require('../validators/password.validator')
-const isAuthorizedStudentEmail = require('../validators/studentEmail.validator')
 const {
   changePassword,
   getCurrentUser,
   login,
   logout,
-  registerStudent,
+  resetPassword,
   updateProfile,
 } = require('../controllers/auth.controller')
 const { requireAuth } = require('../middleware/auth.middleware')
@@ -29,44 +28,16 @@ const loginLimiter = rateLimit({
   },
 })
 
-const registrationLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  limit: 5,
+const passwordResetLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
     success: false,
-    message: 'Too many registration attempts. Please try again later.',
+    message: 'Too many password reset attempts. Please try again later.',
   },
 })
-
-router.post(
-  '/register',
-  verifyRequestOrigin,
-  registrationLimiter,
-  [
-    body('name').isString().withMessage('Name is required.').bail().trim().isLength({ min: 2, max: 100 }),
-    body('email')
-      .isString()
-      .withMessage('Email is required.')
-      .bail()
-      .trim()
-      .isEmail()
-      .withMessage('Enter a valid email address.')
-      .bail()
-      .normalizeEmail()
-      .custom(isAuthorizedStudentEmail)
-      .withMessage('Use your authorized UVAS student email (20xx-cs/cse/bba/bbae@uvas.edu.pk).'),
-    validatePassword('password'),
-    body('studentId').optional().isString().trim().isLength({ max: 50 }),
-    body('role').not().exists().withMessage('Public registration only supports Student accounts.'),
-    body('assignedCategories').not().exists().withMessage('Staff categories are assigned by Admin.'),
-    body('teamId').not().exists().withMessage('Team assignments are managed by Admin.'),
-    body('supervisorId').not().exists().withMessage('Supervisor assignments are managed by Admin.'),
-  ],
-  validateRequest,
-  registerStudent,
-)
 
 router.post(
   '/login',
@@ -82,6 +53,17 @@ router.post(
 )
 
 router.post('/logout', verifyRequestOrigin, logout)
+router.post(
+  '/password/reset',
+  verifyRequestOrigin,
+  passwordResetLimiter,
+  [
+    body('token').isString().isLength({ min: 40, max: 100 }),
+    validatePassword('newPassword'),
+  ],
+  validateRequest,
+  resetPassword,
+)
 router.get('/me', requireAuth, getCurrentUser)
 router.patch(
   '/profile',

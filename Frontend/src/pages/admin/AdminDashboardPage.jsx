@@ -222,7 +222,8 @@ export default function AdminDashboardPage() {
                 <th className="px-5 py-3 font-semibold">Complaint ID</th>
                 <th className="px-5 py-3 font-semibold">Complaint</th>
                 <th className="px-5 py-3 font-semibold">Student</th>
-                <th className="px-5 py-3 font-semibold">Category</th>
+                <th className="px-5 py-3 font-semibold">Assigned member</th>
+                <th className="px-5 py-3 font-semibold">Department</th>
                 <th className="px-5 py-3 font-semibold">Date</th>
                 <th className="px-5 py-3 font-semibold">Status</th>
                 <th className="px-5 py-3 font-semibold">Priority</th>
@@ -237,7 +238,8 @@ export default function AdminDashboardPage() {
                     <p className="font-semibold text-[#1F2937]">{complaint.title}</p>
                   </td>
                   <td className="px-5 py-4 text-[#6B7280]">{complaint.studentName}</td>
-                  <td className="px-5 py-4 text-[#6B7280]">{complaint.category}</td>
+                  <td className="px-5 py-4 text-[#6B7280]">{complaint.assignedStaffMemberAccount?.name || complaint.assignedStaffAccount?.name || 'Not assigned'}</td>
+                  <td className="px-5 py-4 text-[#6B7280]">{complaint.department?.name || complaint.departmentName || '—'}</td>
                   <td className="px-5 py-4 text-[#6B7280]">{complaint.date}</td>
                   <td className="px-5 py-4">
                     <StatusBadge tone={complaint.statusTone}>{complaint.status}</StatusBadge>
@@ -269,7 +271,7 @@ export default function AdminDashboardPage() {
               ))}
               {!complaints.length && (
                 <tr>
-                  <td colSpan="8" className="px-5 py-10 text-center text-sm text-[#6B7280]">
+                  <td colSpan="9" className="px-5 py-10 text-center text-sm text-[#6B7280]">
                     No complaints have been submitted yet.
                   </td>
                 </tr>
@@ -305,14 +307,6 @@ export default function AdminDashboardPage() {
           <p className="text-sm font-semibold text-[#C62828]">Quick action</p>
           <h3 className="mt-2 text-lg font-bold text-[#1F2937]">View Notifications</h3>
           <p className="mt-2 text-sm text-[#6B7280]">Check updates, alerts, and recent admin actions.</p>
-        </Link>
-        <Link
-          to="/admin/staff"
-          className="rounded-2xl border border-[#E5E7EB] bg-white p-5 text-left transition-colors hover:border-[#C62828] hover:bg-[#FFF1F1]"
-        >
-          <p className="text-sm font-semibold text-[#C62828]">Quick action</p>
-          <h3 className="mt-2 text-lg font-bold text-[#1F2937]">Manage Staff Teams</h3>
-          <p className="mt-2 text-sm text-[#6B7280]">Review team assignments and complaint progress.</p>
         </Link>
       </section>
     </div>

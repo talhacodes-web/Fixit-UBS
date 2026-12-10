@@ -1,10 +1,11 @@
 import { ArrowLeft, MapPin, UserRound } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import Button from '../../components/Button'
+import ActionFeedback from '../../components/ActionFeedback'
+import ComplaintAttachments from '../../components/ComplaintAttachments'
 import LoadingState from '../../components/LoadingState'
 import StatusBadge from '../../components/StatusBadge'
-import useAuth from '../../hooks/useAuth'
+import useActionFeedback from '../../hooks/useActionFeedback'
 import useAdminComplaints from '../../hooks/useAdminComplaints'
 import { formatDateTime } from '../../services/normalize'
 
@@ -14,17 +15,14 @@ export default function AdminComplaintDetailsPage() {
   const { complaintId } = useParams()
   const {
     getComplaint,
-    reassignComplaint,
     updateComplaintStatus,
   } = useAdminComplaints()
-  const { teamAccounts } = useAuth()
   const [complaint, setComplaint] = useState(null)
-  const [selectedStaffId, setSelectedStaffId] = useState('')
   const [loadedComplaintId, setLoadedComplaintId] = useState('')
   const [savingStatus, setSavingStatus] = useState(false)
-  const [savingAssignment, setSavingAssignment] = useState(false)
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
+  const { clearFeedback, feedbacks, showError, showSuccess } =
+    useActionFeedback()
 
   useEffect(() => {
     let active = true
@@ -32,13 +30,12 @@ export default function AdminComplaintDetailsPage() {
       .then((result) => {
         if (!active) return
         setComplaint(result)
-        setSelectedStaffId(result.assignedStaffMemberId || '')
-        setError('')
+        setLoadError('')
       })
       .catch((requestError) => {
         if (active) {
           setComplaint(null)
-          setError(requestError.message)
+          setLoadError(requestError.message)
         }
       })
       .finally(() => {
@@ -50,47 +47,17 @@ export default function AdminComplaintDetailsPage() {
   }, [complaintId, getComplaint])
 
   const loading = loadedComplaintId !== complaintId
-  const teamId = complaint?.assignedSupervisorAccount?.teamId
-  const teamMembers = useMemo(
-    () =>
-      teamAccounts.filter(
-        (account) =>
-          account.role === 'Staff Member' &&
-          account.teamId === teamId &&
-          account.active,
-      ),
-    [teamAccounts, teamId],
-  )
-
   async function saveStatus(nextStatus) {
+    clearFeedback('status')
     setSavingStatus(true)
-    setError('')
-    setMessage('')
     try {
       await updateComplaintStatus(complaint.id, nextStatus)
       setComplaint(await getComplaint(complaint.id))
-      setMessage('Complaint status updated.')
+      showSuccess('status', 'Complaint status updated.')
     } catch (requestError) {
-      setError(requestError.message)
+      showError('status', requestError.message)
     } finally {
       setSavingStatus(false)
-    }
-  }
-
-  async function saveAssignment(event) {
-    event.preventDefault()
-
-    setSavingAssignment(true)
-    setError('')
-    setMessage('')
-    try {
-      await reassignComplaint(complaint.id, selectedStaffId)
-      setComplaint(await getComplaint(complaint.id))
-      setMessage('Complaint assignment updated.')
-    } catch (requestError) {
-      setError(requestError.message)
-    } finally {
-      setSavingAssignment(false)
     }
   }
 
@@ -100,7 +67,7 @@ export default function AdminComplaintDetailsPage() {
     return (
       <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center">
         <h1 className="text-2xl font-bold text-[#1F2937]">Complaint not found</h1>
-        <p className="mt-2 text-sm text-[#6B7280]">{error || 'The selected complaint is not available.'}</p>
+        <p className="mt-2 text-sm text-[#6B7280]">{loadError || 'The selected complaint is not available.'}</p>
         <Link to="/admin/complaints" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#C62828]">
           <ArrowLeft size={16} /> Back to complaints
         </Link>
@@ -113,12 +80,6 @@ export default function AdminComplaintDetailsPage() {
       <Link to="/admin/complaints" className="inline-flex items-center gap-2 text-sm font-semibold text-[#C62828] hover:text-[#A61B1B]">
         <ArrowLeft size={16} /> Back to complaints
       </Link>
-      {(error || message) && (
-        <p className={`rounded-xl px-4 py-3 text-sm ${error ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700'}`} role={error ? 'alert' : 'status'}>
-          {error || message}
-        </p>
-      )}
-
       <section className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
@@ -129,58 +90,35 @@ export default function AdminComplaintDetailsPage() {
               <span className="text-sm text-[#6B7280]">{complaint.date}</span>
             </div>
           </div>
-          <label className="min-w-52">
-            <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.12em] text-[#6B7280]">Update status</span>
-            <select
-              value={complaint.status}
-              disabled={savingStatus}
-              onChange={(event) => saveStatus(event.target.value)}
-              className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15"
-            >
-              {statusOptions.map((status) => <option key={status} value={status}>{status}</option>)}
-            </select>
-          </label>
+          <div className="min-w-52">
+            <label className="block">
+              <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.12em] text-[#6B7280]">Update status</span>
+              <select
+                value={complaint.status}
+                disabled={savingStatus}
+                onChange={(event) => saveStatus(event.target.value)}
+                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15"
+              >
+                {statusOptions.map((status) => <option key={status} value={status}>{status}</option>)}
+              </select>
+            </label>
+            <ActionFeedback feedback={feedbacks.status} />
+          </div>
         </div>
 
-        <form onSubmit={saveAssignment} className="mt-6 max-w-xl border-t border-[#E5E7EB] pt-5">
-          <label className="block">
-            <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.12em] text-[#6B7280]">Assigned Staff Member</span>
-            <select
-              value={selectedStaffId}
-              onChange={(event) => {
-                setSelectedStaffId(event.target.value)
-                setError('')
-              }}
-              className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15"
-            >
-              <option value="">Return to Supervisor queue</option>
-              {teamMembers.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.name} · {member.email}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p className="mt-2 text-xs leading-5 text-[#6B7280]">
-            Assignments are restricted to active members of the category&apos;s team.
-          </p>
-          <Button type="submit" className="mt-4" disabled={savingAssignment}>
-            {savingAssignment ? 'Updating assignment…' : 'Save assignment'}
-          </Button>
-        </form>
       </section>
 
       <div className="grid gap-5 lg:grid-cols-[1.5fr_0.8fr]">
         <section className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
           <h2 className="text-lg font-bold text-[#1F2937]">Complaint summary</h2>
           <p className="mt-4 text-sm leading-7 text-[#4B5563]">{complaint.description}</p>
+          <ComplaintAttachments attachments={complaint.attachments} />
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             {[
-              ['Category', complaint.category],
               ['Priority', complaint.priority],
               ['Date submitted', complaint.date],
               ['Location', complaint.location],
-              ['Assigned staff', complaint.assignedStaff],
+              ['Assigned member', complaint.assignedStaffMemberAccount?.name || complaint.assignedStaffAccount?.name || 'Not assigned'],
               ['Assigned Supervisor', complaint.assignedSupervisorAccount?.name || 'Not assigned'],
             ].map(([label, value]) => (
               <div key={label} className="rounded-xl bg-[#FAFAFA] p-4">

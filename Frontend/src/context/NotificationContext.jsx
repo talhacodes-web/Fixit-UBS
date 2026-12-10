@@ -69,34 +69,24 @@ export function NotificationProvider({ children }) {
   const visibleError = userId && requestOwnerId === userId ? error : ''
 
   const markAsRead = useCallback(async (notificationId) => {
-    try {
-      const data = await apiRequest(`/notifications/${notificationId}/read`, {
-        method: 'PATCH',
-      })
-      const notification = normalizeNotification(data.notification)
-      const wasUnread = visibleNotifications.some(
-        (item) => item.id === notificationId && !item.read,
-      )
-      setNotifications((items) =>
-        items.map((item) => (item.id === notificationId ? notification : item)),
-      )
-      if (wasUnread) setUnreadCount((count) => Math.max(0, count - 1))
-      return notification
-    } catch (requestError) {
-      setError(requestError.message)
-      throw requestError
-    }
+    const data = await apiRequest(`/notifications/${notificationId}/read`, {
+      method: 'PATCH',
+    })
+    const notification = normalizeNotification(data.notification)
+    const wasUnread = visibleNotifications.some(
+      (item) => item.id === notificationId && !item.read,
+    )
+    setNotifications((items) =>
+      items.map((item) => (item.id === notificationId ? notification : item)),
+    )
+    if (wasUnread) setUnreadCount((count) => Math.max(0, count - 1))
+    return notification
   }, [visibleNotifications])
 
   const markAllAsRead = useCallback(async () => {
-    try {
-      await apiRequest('/notifications/read-all', { method: 'PATCH' })
-      setNotifications((items) => items.map((item) => ({ ...item, read: true })))
-      setUnreadCount(0)
-    } catch (requestError) {
-      setError(requestError.message)
-      throw requestError
-    }
+    await apiRequest('/notifications/read-all', { method: 'PATCH' })
+    setNotifications((items) => items.map((item) => ({ ...item, read: true })))
+    setUnreadCount(0)
   }, [])
 
   const value = useMemo(

@@ -4,10 +4,13 @@ import {
   Search,
   SlidersHorizontal,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { apiRequest } from '../../services/api'
+import { Link, useParams } from 'react-router-dom'
+import ActionFeedback from '../../components/ActionFeedback'
 import LoadingState from '../../components/LoadingState'
 import StatusBadge from '../../components/StatusBadge'
+import useActionFeedback from '../../hooks/useActionFeedback'
 import useAdminComplaints from '../../hooks/useAdminComplaints'
 
 const statusOptions = ['All statuses', 'Pending', 'In Progress', 'Resolved', 'Rejected']
@@ -19,20 +22,9 @@ const routeStatusMap = {
   rejected: 'Rejected',
 }
 
-const categoryOptions = [
-  'All categories',
-  'Bathroom / Cleanliness',
-  'Electrical Problems',
-  'Furniture Problems',
-  'Internet / Computer Issues',
-  'Classroom Infrastructure',
-]
-
 export default function AdminComplaintsPage({ statusOverride = null }) {
   const { complaints, error, isLoading, updateComplaintStatus } = useAdminComplaints()
   const { status } = useParams()
-  const [searchParams] = useSearchParams()
-  const requestedCategory = searchParams.get('category')
   const initialStatus = statusOverride || status || 'All statuses'
 
   const [query, setQuery] = useState('')
@@ -46,27 +38,35 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
       : routeStatusMap[initialStatus] || 'All statuses'
   const setStatusFilter = (value) =>
     setStatusSelection({ route: initialStatus, value })
-  const [categorySelection, setCategorySelection] = useState(() => ({
-    route: requestedCategory,
-    value: categoryOptions.includes(requestedCategory)
-      ? requestedCategory
-      : 'All categories',
-  }))
-  const categoryFilter =
-    categorySelection.route === requestedCategory
-      ? categorySelection.value
-      : categoryOptions.includes(requestedCategory)
-        ? requestedCategory
-        : 'All categories'
-  const setCategoryFilter = (value) =>
-    setCategorySelection({ route: requestedCategory, value })
   const [priorityFilter, setPriorityFilter] = useState('All priorities')
+  const [departmentFilter, setDepartmentFilter] = useState('All departments')
+  const [subcategoryFilter, setSubcategoryFilter] = useState('All subcategories')
+  const [dateFilter, setDateFilter] = useState('')
+  const [departments, setDepartments] = useState([])
+  const [subcategories, setSubcategories] = useState([])
   const [sortOrder, setSortOrder] = useState('newest')
-  const [actionMessage, setActionMessage] = useState('')
-  const [actionError, setActionError] = useState('')
+  const [loadError, setLoadError] = useState('')
+  const { clearFeedback, feedbacks, showError, showSuccess } =
+    useActionFeedback()
+
+  useEffect(() => {
+    Promise.all([
+      apiRequest('/admin/departments?limit=100'),
+      apiRequest('/admin/subcategories?limit=100'),
+    ]).then(([departmentData, subcategoryData]) => {
+      setDepartments(departmentData.departments || [])
+      setSubcategories(subcategoryData.subcategories || [])
+    }).catch((requestError) => setLoadError(requestError.message))
+  }, [])
 
   const visibleComplaints = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
+    const dateStart = dateFilter
+      ? new Date(`${dateFilter}T00:00:00`)
+      : null
+    const dateEnd = dateStart ? new Date(dateStart) : null
+
+    if (dateEnd) dateEnd.setDate(dateEnd.getDate() + 1)
 
     return [...complaints]
       .filter((complaint) => {
@@ -79,13 +79,38 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
         const matchesStatus =
           statusFilter === 'All statuses' || complaint.status === statusFilter
 
-        const matchesCategory =
-          categoryFilter === 'All categories' || complaint.category === categoryFilter
-
         const matchesPriority =
           priorityFilter === 'All priorities' || complaint.priority === priorityFilter
 
-        return matchesQuery && matchesStatus && matchesCategory && matchesPriority
+        const complaintDepartment =
+          complaint.department && typeof complaint.department === 'object'
+            ? complaint.department._id || complaint.department.id
+            : complaint.department
+        const complaintSubcategory =
+          complaint.subcategory && typeof complaint.subcategory === 'object'
+            ? complaint.subcategory._id || complaint.subcategory.id
+            : complaint.subcategory
+        const matchesDepartment =
+          departmentFilter === 'All departments' ||
+          String(complaintDepartment) === departmentFilter
+        const matchesSubcategory =
+          subcategoryFilter === 'All subcategories' ||
+          String(complaintSubcategory) === subcategoryFilter
+        const submittedTime = new Date(complaint.submittedAt).getTime()
+        const matchesDate =
+          !dateStart ||
+          (!Number.isNaN(submittedTime) &&
+            submittedTime >= dateStart.getTime() &&
+            submittedTime < dateEnd.getTime())
+
+        return (
+          matchesQuery &&
+          matchesStatus &&
+          matchesPriority &&
+          matchesDepartment &&
+          matchesSubcategory &&
+          matchesDate
+        )
       })
       .sort((first, second) => {
         const firstDate = new Date(first.submittedAt).getTime()
@@ -93,12 +118,23 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
 
         return sortOrder === 'newest' ? secondDate - firstDate : firstDate - secondDate
       })
-  }, [categoryFilter, complaints, priorityFilter, query, sortOrder, statusFilter])
+  }, [
+    complaints,
+    dateFilter,
+    departmentFilter,
+    priorityFilter,
+    query,
+    sortOrder,
+    statusFilter,
+    subcategoryFilter,
+  ])
 
   const clearFilters = () => {
     setQuery('')
-    setCategoryFilter('All categories')
     setPriorityFilter('All priorities')
+    setDepartmentFilter('All departments')
+    setSubcategoryFilter('All subcategories')
+    setDateFilter('')
     setSortOrder('newest')
     setStatusFilter(routeStatusMap[initialStatus] || 'All statuses')
   }
@@ -127,9 +163,9 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
           Search, filter, and manage complaints submitted through the UBS portal.
         </p>
       </div>
-      {(error || actionError || actionMessage) && (
-        <p className={`rounded-xl px-4 py-3 text-sm ${(actionError || error) ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700'}`} role={(actionError || error) ? 'alert' : 'status'}>
-          {actionError || error || actionMessage}
+      {(error || loadError) && (
+        <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+          {error || loadError}
         </p>
       )}
 
@@ -169,23 +205,6 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
             </label>
 
             <label className="relative">
-              <span className="sr-only">Filter by category</span>
-              <ChevronDown
-                size={15}
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]"
-              />
-              <select
-                value={categoryFilter}
-                onChange={(event) => setCategoryFilter(event.target.value)}
-                className="h-11 w-full appearance-none rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15"
-              >
-                {categoryOptions.map((option) => (
-                  <option key={option}>{option}</option>
-                ))}
-              </select>
-            </label>
-
-            <label className="relative">
               <span className="sr-only">Filter by priority</span>
               <ChevronDown
                 size={15}
@@ -202,6 +221,56 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
               </select>
             </label>
 
+            <label>
+              <span className="sr-only">Filter by department</span>
+              <select
+                value={departmentFilter}
+                onChange={(event) => {
+                  setDepartmentFilter(event.target.value)
+                  setSubcategoryFilter('All subcategories')
+                }}
+                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm"
+              >
+                <option value="All departments">All departments</option>
+                {departments.map((department) => (
+                  <option key={department._id} value={department._id}>
+                    {department.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              <span className="sr-only">Filter by subcategory</span>
+              <select
+                value={subcategoryFilter}
+                onChange={(event) => setSubcategoryFilter(event.target.value)}
+                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm"
+              >
+                <option value="All subcategories">All subcategories</option>
+                {subcategories
+                  .filter((subcategory) =>
+                    departmentFilter === 'All departments' ||
+                    String(subcategory.department?._id || subcategory.department) === departmentFilter,
+                  )
+                  .map((subcategory) => (
+                    <option key={subcategory._id} value={subcategory._id}>
+                      {subcategory.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+
+            <label>
+              <span className="sr-only">Filter by date</span>
+              <input
+                type="date"
+                value={dateFilter}
+                onChange={(event) => setDateFilter(event.target.value)}
+                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm"
+              />
+            </label>
+
             <button
               type="button"
               onClick={() => setSortOrder((current) => (current === 'newest' ? 'oldest' : 'newest'))}
@@ -213,7 +282,7 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
           </div>
         </div>
 
-        {(query || statusFilter !== 'All statuses' || categoryFilter !== 'All categories' || priorityFilter !== 'All priorities') && (
+        {(query || statusFilter !== 'All statuses' || departmentFilter !== 'All departments' || subcategoryFilter !== 'All subcategories' || priorityFilter !== 'All priorities' || dateFilter) && (
           <div className="flex justify-end border-b border-[#E5E7EB] px-5 py-3">
             <button
               type="button"
@@ -230,35 +299,31 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
             <table className="w-full min-w-230 text-left">
               <thead className="bg-[#FAFAFA] text-xs uppercase tracking-wide text-[#6B7280]">
                 <tr>
-                  <th className="px-5 py-3 font-semibold">Complaint</th>
-                  <th className="px-5 py-3 font-semibold">Student</th>
-                  <th className="px-5 py-3 font-semibold">Category</th>
-                  <th className="px-5 py-3 font-semibold">Assigned staff</th>
-                  <th className="px-5 py-3 font-semibold">Submitted</th>
-                  <th className="px-5 py-3 font-semibold">Priority</th>
+                    <th className="px-5 py-3 font-semibold">Complaint ID</th>
+                    <th className="px-5 py-3 font-semibold">Complaint</th>
+                    <th className="px-5 py-3 font-semibold">Student</th>
+                    <th className="px-5 py-3 font-semibold">Assigned member</th>
+                    <th className="px-5 py-3 font-semibold">Department</th>
+                    <th className="px-5 py-3 font-semibold">Date</th>
                   <th className="px-5 py-3 font-semibold">Status</th>
-                  <th className="px-5 py-3 font-semibold">Actions</th>
+                    <th className="px-5 py-3 font-semibold">Priority</th>
+                    <th className="px-5 py-3 font-semibold">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E5E7EB] text-sm">
                 {visibleComplaints.map((complaint) => (
                   <tr key={complaint.id} className="align-middle">
-                    <td className="px-5 py-4">
-                      <p className="font-semibold text-[#1F2937]">{complaint.title}</p>
-                      <p className="mt-1 text-xs text-[#6B7280]">{complaint.reference}</p>
-                    </td>
+                    <td className="px-5 py-4 font-semibold text-[#1F2937]">{complaint.reference}</td>
+                    <td className="px-5 py-4 font-semibold text-[#1F2937]">{complaint.title}</td>
                     <td className="px-5 py-4 text-[#6B7280]">
                       <p className="font-medium text-[#1F2937]">{complaint.studentName}</p>
                       <p className="mt-1 text-xs text-[#6B7280]">{complaint.studentId}</p>
                     </td>
-                    <td className="px-5 py-4 text-[#6B7280]">{complaint.category}</td>
-                    <td className="px-5 py-4 text-[#6B7280]">{complaint.assignedStaff}</td>
-                    <td className="px-5 py-4 text-[#6B7280]">
-                      {new Date(complaint.submittedAt).toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                      })}
+                    <td className="px-5 py-4 text-[#6B7280]">{complaint.assignedStaffMemberAccount?.name || complaint.assignedStaffAccount?.name || 'Not assigned'}</td>
+                    <td className="px-5 py-4 text-[#6B7280]">{complaint.department?.name || complaint.departmentName || '—'}</td>
+                    <td className="px-5 py-4 text-[#6B7280]">{complaint.date}</td>
+                    <td className="px-5 py-4">
+                      <StatusBadge tone={complaint.statusTone}>{complaint.status}</StatusBadge>
                     </td>
                     <td className="px-5 py-4">
                       <span
@@ -276,9 +341,6 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
                       </span>
                     </td>
                     <td className="px-5 py-4">
-                      <StatusBadge tone={complaint.statusTone}>{complaint.status}</StatusBadge>
-                    </td>
-                    <td className="px-5 py-4">
                       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
                         <Link
                           to={`/admin/complaints/detail/${complaint.id}`}
@@ -287,31 +349,34 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
                           View details
                         </Link>
 
-                        <label className="relative">
-                          <span className="sr-only">Update complaint status</span>
-                          <select
-                            value={complaint.status}
-                            onChange={async (event) => {
-                              setActionError('')
-                              setActionMessage('')
-                              try {
-                                await updateComplaintStatus(complaint.id, event.target.value)
-                                setActionMessage('Complaint status updated.')
-                              } catch (requestError) {
-                                setActionError(requestError.message)
-                              }
-                            }}
-                            className="h-9 rounded-lg border border-[#E5E7EB] bg-white px-2.5 pr-7 text-xs font-medium text-[#1F2937] outline-none focus:border-[#C62828]"
-                          >
-                            {statusOptions
-                              .filter((option) => option !== 'All statuses')
-                              .map((option) => (
-                                <option key={option} value={option}>
-                                  {option}
-                                </option>
-                              ))}
-                          </select>
-                        </label>
+                        <div>
+                          <label className="relative">
+                            <span className="sr-only">Update complaint status</span>
+                            <select
+                              value={complaint.status}
+                              onChange={async (event) => {
+                                const feedbackKey = `status-${complaint.id}`
+                                clearFeedback(feedbackKey)
+                                try {
+                                  await updateComplaintStatus(complaint.id, event.target.value)
+                                  showSuccess(feedbackKey, 'Complaint status updated.')
+                                } catch (requestError) {
+                                  showError(feedbackKey, requestError.message)
+                                }
+                              }}
+                              className="h-9 rounded-lg border border-[#E5E7EB] bg-white px-2.5 pr-7 text-xs font-medium text-[#1F2937] outline-none focus:border-[#C62828]"
+                            >
+                              {statusOptions
+                                .filter((option) => option !== 'All statuses')
+                                .map((option) => (
+                                  <option key={option} value={option}>
+                                    {option}
+                                  </option>
+                                ))}
+                            </select>
+                          </label>
+                          <ActionFeedback feedback={feedbacks[`status-${complaint.id}`]} />
+                        </div>
                       </div>
                     </td>
                   </tr>

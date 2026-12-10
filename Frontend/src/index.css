@@ -17,6 +17,11 @@ body {
 }
 
 button,
+a {
+  cursor: pointer;
+}
+
+button,
 a,
 input,
 select,

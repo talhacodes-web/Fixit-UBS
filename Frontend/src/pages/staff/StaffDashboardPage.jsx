@@ -1,10 +1,12 @@
 import { ClipboardList, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import ActionFeedback from '../../components/ActionFeedback'
 import StatusBadge from '../../components/StatusBadge'
 import LoadingState from '../../components/LoadingState'
 import Button from '../../components/Button'
 import FormField from '../../components/FormField'
+import useActionFeedback from '../../hooks/useActionFeedback'
 import useAuth from '../../hooks/useAuth'
 import useComplaints from '../../hooks/useComplaints'
 
@@ -12,24 +14,24 @@ export default function StaffDashboardPage() {
   const { currentUser, updateCurrentUser } = useAuth()
   const { complaints, dashboard, error, isLoading } = useComplaints()
   const [name, setName] = useState(currentUser.name)
-  const [message, setMessage] = useState('')
-  const [profileError, setProfileError] = useState('')
   const [savingProfile, setSavingProfile] = useState(false)
+  const { clearFeedback, feedbacks, showError, showSuccess } =
+    useActionFeedback()
   const assignedComplaints = complaints
 
   async function saveProfile(event) {
     event.preventDefault()
+    clearFeedback('profile')
     if (!name.trim()) {
-      setProfileError('Please enter your name before saving.')
+      showError('profile', 'Please enter your name before saving.')
       return
     }
     setSavingProfile(true)
-    setProfileError('')
     try {
       await updateCurrentUser({ name: name.trim() })
-      setMessage('Profile updated.')
+      showSuccess('profile', 'Profile updated.')
     } catch (requestError) {
-      setProfileError(requestError.message)
+      showError('profile', requestError.message)
     } finally {
       setSavingProfile(false)
     }
@@ -39,9 +41,9 @@ export default function StaffDashboardPage() {
 
   return (
     <div className="space-y-7">
-      {(error || profileError) && (
+      {error && (
         <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
-          {profileError || error}
+          {error}
         </p>
       )}
       <section className="rounded-2xl bg-[#FFF1F1] p-6 lg:p-8">
@@ -120,11 +122,11 @@ export default function StaffDashboardPage() {
         </div>
         <form onSubmit={saveProfile} className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="flex-1">
-            <FormField id="staff-name" label="Name" value={name} onChange={(event) => { setName(event.target.value); setMessage('') }} />
+            <FormField id="staff-name" label="Name" value={name} onChange={(event) => { setName(event.target.value); clearFeedback('profile') }} />
           </div>
           <Button type="submit" disabled={savingProfile}>{savingProfile ? 'Saving…' : 'Save profile'}</Button>
         </form>
-        {message && <p className="mt-3 text-sm text-[#6B7280]" role="status">{message}</p>}
+        <ActionFeedback feedback={feedbacks.profile} />
       </section>
     </div>
   )
