@@ -2,13 +2,20 @@ const assert = require('node:assert/strict')
 const { after, before, test } = require('node:test')
 const jwt = require('jsonwebtoken')
 const app = require('../src/app')
-const { jwtSecret } = require('../src/config/env.config')
+const {
+  clientOrigins,
+  jwtRefreshSecret,
+  jwtSecret,
+} = require('../src/config/env.config')
 const User = require('../src/models/user.model')
 const {
   AUTH_COOKIE_NAME,
+  REFRESH_COOKIE_NAME,
   authorizeRoles,
   issueAccessToken,
+  issueRefreshToken,
   setAuthCookie,
+  setRefreshCookie,
 } = require('../src/middleware/auth.middleware')
 const { hashPassword, verifyPassword } = require('../src/utils/password.util')
 const isAuthorizedStudentEmail = require('../src/validators/studentEmail.validator')
@@ -61,6 +68,26 @@ test('issued access token carries user identity and role', () => {
   const payload = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] })
   assert.equal(payload.sub, 'user-id-123')
   assert.equal(payload.role, 'Staff')
+  assert.equal(payload.exp - payload.iat, 15 * 60)
+})
+
+test('refresh token and cookie both expire after seven days', () => {
+  const sessionId = '507f1f77bcf86cd799439012'
+  const token = issueRefreshToken(
+    { id: 'user-id-123', role: 'Student' },
+    sessionId,
+  )
+  const payload = jwt.verify(token, jwtRefreshSecret, { algorithms: ['HS256'] })
+  const response = {
+    cookie(name, value, options) {
+      this.cookieData = { name, value, options }
+    },
+  }
+  setRefreshCookie(response, token)
+
+  assert.equal(payload.exp - payload.iat, 7 * 24 * 60 * 60)
+  assert.equal(response.cookieData.name, REFRESH_COOKIE_NAME)
+  assert.equal(response.cookieData.options.maxAge, 7 * 24 * 60 * 60 * 1000)
 })
 
 test('authorization middleware allows matching roles and denies other roles', () => {
@@ -136,11 +163,16 @@ test('auth routes reject unauthenticated requests and public registration', asyn
   const currentUser = await fetch(`${baseUrl}/api/auth/me`)
   assert.equal(currentUser.status, 401)
 
+  const refresh = await fetch(`${baseUrl}/api/auth/refresh`, {
+    method: 'POST',
+  })
+  assert.equal(refresh.status, 401)
+
   const registration = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      origin: 'http://localhost:5173',
+      origin: clientOrigins[0],
     },
     body: JSON.stringify({}),
   })
@@ -150,7 +182,7 @@ test('auth routes reject unauthenticated requests and public registration', asyn
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      origin: 'http://localhost:5173',
+      origin: clientOrigins[0],
     },
     body: JSON.stringify({
       email: 'member@example.test',
