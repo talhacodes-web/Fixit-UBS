@@ -68,6 +68,13 @@ if (!clientOrigins.length) {
   throw new Error('CLIENT_URL is required in production.')
 }
 
+if (
+  nodeEnv === 'production' &&
+  clientOrigins.some((origin) => new URL(origin).protocol !== 'https:')
+) {
+  throw new Error('CLIENT_URL origins must use HTTPS in production.')
+}
+
 module.exports = Object.freeze({
   clientOrigins,
   jwtRefreshSecret,

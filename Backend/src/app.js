@@ -5,6 +5,7 @@ const helmet = require('helmet')
 const mongoose = require('mongoose')
 const { clientOrigins, nodeEnv } = require('./config/env.config')
 const { errorHandler, notFound } = require('./middleware/error.middleware')
+const connectDB = require('./config/db.config')
 const authRoutes = require('./routes/auth.routes')
 const adminRoutes = require('./routes/admin.routes')
 const complaintRoutes = require('./routes/complaint.routes')
@@ -29,6 +30,17 @@ app.use(
     },
   }),
 )
+if (process.env.VERCEL) {
+  app.use(async (req, res, next) => {
+    try {
+      await connectDB()
+      next()
+    } catch (error) {
+      error.statusCode = 503
+      next(error)
+    }
+  })
+}
 app.use(express.json({ limit: '20kb' }))
 app.use(cookieParser())
 app.use('/api/auth', authRoutes)
