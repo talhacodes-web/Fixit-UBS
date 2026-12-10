@@ -7,6 +7,7 @@ const {
   getCurrentUser,
   login,
   logout,
+  refresh,
   resetPassword,
   updateProfile,
 } = require('../controllers/auth.controller')
@@ -53,6 +54,7 @@ router.post(
 )
 
 router.post('/logout', verifyRequestOrigin, logout)
+router.post('/refresh', verifyRequestOrigin, refresh)
 router.post(
   '/password/reset',
   verifyRequestOrigin,
