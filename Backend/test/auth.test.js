@@ -160,21 +160,18 @@ test('auth cookie is HTTP-only and same-site in development', () => {
 })
 
 test('auth routes reject unauthenticated requests and public registration', async () => {
-  const allowedOrigin = 'https://fixit-ubs.vercel.app'
-  const preflight = await fetch(`${baseUrl}/api/auth/login`, {
-    method: 'OPTIONS',
-    headers: {
-      origin: allowedOrigin,
-      'access-control-request-method': 'POST',
-      'access-control-request-headers': 'content-type',
-    },
+  const currentUser = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { origin: 'http://localhost:5173' },
   })
-  assert.equal(preflight.status, 204)
-  assert.equal(preflight.headers.get('access-control-allow-origin'), allowedOrigin)
-  assert.equal(preflight.headers.get('access-control-allow-credentials'), 'true')
-
-  const currentUser = await fetch(`${baseUrl}/api/auth/me`)
   assert.equal(currentUser.status, 401)
+  assert.equal(
+    currentUser.headers.get('access-control-allow-origin'),
+    'http://localhost:5173',
+  )
+  assert.equal(
+    currentUser.headers.get('access-control-allow-credentials'),
+    'true',
+  )
 
   const refresh = await fetch(`${baseUrl}/api/auth/refresh`, {
     method: 'POST',
@@ -185,7 +182,7 @@ test('auth routes reject unauthenticated requests and public registration', asyn
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      origin: allowedOrigin,
+      origin: clientOrigins[0],
     },
     body: JSON.stringify({}),
   })
@@ -195,7 +192,7 @@ test('auth routes reject unauthenticated requests and public registration', asyn
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      origin: allowedOrigin,
+      origin: clientOrigins[0],
     },
     body: JSON.stringify({
       email: 'member@example.test',
