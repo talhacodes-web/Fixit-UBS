@@ -170,7 +170,7 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
       )}
 
       <section className="rounded-2xl border border-[#E5E7EB] bg-white">
-        <div className="flex flex-col gap-3 border-b border-[#E5E7EB] p-5 xl:flex-row xl:items-center">
+        <div className="flex min-w-0 flex-col gap-3 border-b border-[#E5E7EB] p-5 xl:flex-row xl:items-center">
           <label className="relative min-w-0 flex-1">
             <span className="sr-only">Search complaints</span>
             <Search
@@ -186,8 +186,8 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
             />
           </label>
 
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <label className="relative">
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <label className="relative min-w-0">
               <span className="sr-only">Filter by status</span>
               <SlidersHorizontal
                 size={15}
@@ -196,7 +196,7 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
               <select
                 value={statusFilter}
                 onChange={(event) => setStatusFilter(event.target.value)}
-                className="h-11 w-full appearance-none rounded-xl border border-[#E5E7EB] bg-white pl-9 pr-8 text-sm outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15"
+                className="h-11 min-w-0 w-full appearance-none rounded-xl border border-[#E5E7EB] bg-white pl-9 pr-8 text-sm outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15"
               >
                 {statusOptions.map((option) => (
                   <option key={option}>{option}</option>
@@ -204,7 +204,7 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
               </select>
             </label>
 
-            <label className="relative">
+            <label className="relative min-w-0">
               <span className="sr-only">Filter by priority</span>
               <ChevronDown
                 size={15}
@@ -213,7 +213,7 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
               <select
                 value={priorityFilter}
                 onChange={(event) => setPriorityFilter(event.target.value)}
-                className="h-11 w-full appearance-none rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15"
+                className="h-11 min-w-0 w-full appearance-none rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15"
               >
                 {priorityOptions.map((option) => (
                   <option key={option}>{option}</option>
@@ -221,7 +221,7 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
               </select>
             </label>
 
-            <label>
+            <label className="min-w-0">
               <span className="sr-only">Filter by department</span>
               <select
                 value={departmentFilter}
@@ -229,7 +229,7 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
                   setDepartmentFilter(event.target.value)
                   setSubcategoryFilter('All subcategories')
                 }}
-                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm"
+                className="h-11 min-w-0 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm"
               >
                 <option value="All departments">All departments</option>
                 {departments.map((department) => (
@@ -240,12 +240,12 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
               </select>
             </label>
 
-            <label>
+            <label className="min-w-0">
               <span className="sr-only">Filter by subcategory</span>
               <select
                 value={subcategoryFilter}
                 onChange={(event) => setSubcategoryFilter(event.target.value)}
-                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm"
+                className="h-11 min-w-0 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm"
               >
                 <option value="All subcategories">All subcategories</option>
                 {subcategories
@@ -261,13 +261,13 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
               </select>
             </label>
 
-            <label>
+            <label className="min-w-0">
               <span className="sr-only">Filter by date</span>
               <input
                 type="date"
                 value={dateFilter}
                 onChange={(event) => setDateFilter(event.target.value)}
-                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm"
+                className="h-11 min-w-0 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm"
               />
             </label>
 
