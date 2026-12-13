@@ -170,8 +170,8 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
       )}
 
       <section className="rounded-2xl border border-[#E5E7EB] bg-white">
-        <div className="flex min-w-0 flex-col gap-3 border-b border-[#E5E7EB] p-5 xl:flex-row xl:items-center">
-          <label className="relative min-w-0 flex-1">
+        <div className="grid min-w-0 grid-cols-1 gap-3 border-b border-[#E5E7EB] p-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+          <label className="relative min-w-0 sm:col-span-2">
             <span className="sr-only">Search complaints</span>
             <Search
               size={17}
@@ -182,104 +182,102 @@ export default function AdminComplaintsPage({ statusOverride = null }) {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search complaint ID, title, or student"
-              className="h-11 w-full rounded-xl border border-[#E5E7EB] pl-10 pr-4 text-sm outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15"
+              className="h-11 min-w-0 w-full rounded-xl border border-[#E5E7EB] pl-10 pr-4 text-sm outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15"
             />
           </label>
 
-          <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <label className="relative min-w-0">
-              <span className="sr-only">Filter by status</span>
-              <SlidersHorizontal
-                size={15}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]"
-              />
-              <select
-                value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value)}
-                className="h-11 min-w-0 w-full appearance-none rounded-xl border border-[#E5E7EB] bg-white pl-9 pr-8 text-sm outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15"
-              >
-                {statusOptions.map((option) => (
-                  <option key={option}>{option}</option>
-                ))}
-              </select>
-            </label>
+          <label className="relative min-w-0">
+            <span className="sr-only">Filter by status</span>
+            <SlidersHorizontal
+              size={15}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]"
+            />
+            <select
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              className="h-11 min-w-0 w-full appearance-none rounded-xl border border-[#E5E7EB] bg-white pl-9 pr-8 text-sm outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15"
+            >
+              {statusOptions.map((option) => (
+                <option key={option}>{option}</option>
+              ))}
+            </select>
+          </label>
 
-            <label className="relative min-w-0">
-              <span className="sr-only">Filter by priority</span>
-              <ChevronDown
-                size={15}
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]"
-              />
-              <select
-                value={priorityFilter}
-                onChange={(event) => setPriorityFilter(event.target.value)}
-                className="h-11 min-w-0 w-full appearance-none rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15"
-              >
-                {priorityOptions.map((option) => (
-                  <option key={option}>{option}</option>
-                ))}
-              </select>
-            </label>
+          <label className="relative min-w-0">
+            <span className="sr-only">Filter by priority</span>
+            <ChevronDown
+              size={15}
+              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA3AF]"
+            />
+            <select
+              value={priorityFilter}
+              onChange={(event) => setPriorityFilter(event.target.value)}
+              className="h-11 min-w-0 w-full appearance-none rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm outline-none focus:border-[#C62828] focus:ring-2 focus:ring-[#C62828]/15"
+            >
+              {priorityOptions.map((option) => (
+                <option key={option}>{option}</option>
+              ))}
+            </select>
+          </label>
 
-            <label className="min-w-0">
-              <span className="sr-only">Filter by department</span>
-              <select
-                value={departmentFilter}
-                onChange={(event) => {
-                  setDepartmentFilter(event.target.value)
-                  setSubcategoryFilter('All subcategories')
-                }}
-                className="h-11 min-w-0 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm"
-              >
-                <option value="All departments">All departments</option>
-                {departments.map((department) => (
-                  <option key={department._id} value={department._id}>
-                    {department.name}
+          <label className="min-w-0">
+            <span className="sr-only">Filter by department</span>
+            <select
+              value={departmentFilter}
+              onChange={(event) => {
+                setDepartmentFilter(event.target.value)
+                setSubcategoryFilter('All subcategories')
+              }}
+              className="h-11 min-w-0 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm"
+            >
+              <option value="All departments">All departments</option>
+              {departments.map((department) => (
+                <option key={department._id} value={department._id}>
+                  {department.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="min-w-0">
+            <span className="sr-only">Filter by subcategory</span>
+            <select
+              value={subcategoryFilter}
+              onChange={(event) => setSubcategoryFilter(event.target.value)}
+              className="h-11 min-w-0 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm"
+            >
+              <option value="All subcategories">All subcategories</option>
+              {subcategories
+                .filter((subcategory) =>
+                  departmentFilter === 'All departments' ||
+                  String(subcategory.department?._id || subcategory.department) === departmentFilter,
+                )
+                .map((subcategory) => (
+                  <option key={subcategory._id} value={subcategory._id}>
+                    {subcategory.name}
                   </option>
                 ))}
-              </select>
-            </label>
+            </select>
+          </label>
 
-            <label className="min-w-0">
-              <span className="sr-only">Filter by subcategory</span>
-              <select
-                value={subcategoryFilter}
-                onChange={(event) => setSubcategoryFilter(event.target.value)}
-                className="h-11 min-w-0 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm"
-              >
-                <option value="All subcategories">All subcategories</option>
-                {subcategories
-                  .filter((subcategory) =>
-                    departmentFilter === 'All departments' ||
-                    String(subcategory.department?._id || subcategory.department) === departmentFilter,
-                  )
-                  .map((subcategory) => (
-                    <option key={subcategory._id} value={subcategory._id}>
-                      {subcategory.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
+          <label className="min-w-0">
+            <span className="sr-only">Filter by date</span>
+            <input
+              type="date"
+              value={dateFilter}
+              onChange={(event) => setDateFilter(event.target.value)}
+              className="h-11 min-w-0 w-full appearance-none rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm"
+            />
+          </label>
 
-            <label className="min-w-0">
-              <span className="sr-only">Filter by date</span>
-              <input
-                type="date"
-                value={dateFilter}
-                onChange={(event) => setDateFilter(event.target.value)}
-                className="h-11 min-w-0 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm"
-              />
-            </label>
-
-            <button
-              type="button"
-              onClick={() => setSortOrder((current) => (current === 'newest' ? 'oldest' : 'newest'))}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#E5E7EB] px-4 text-sm font-semibold text-[#1F2937] hover:border-[#C62828] hover:text-[#C62828]"
-            >
-              <ArrowDownUp size={16} />
-              {sortOrder === 'newest' ? 'Newest first' : 'Oldest first'}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setSortOrder((current) => (current === 'newest' ? 'oldest' : 'newest'))}
+            className="inline-flex h-11 min-w-0 w-full items-center justify-center gap-2 rounded-xl border border-[#E5E7EB] px-4 text-sm font-semibold text-[#1F2937] hover:border-[#C62828] hover:text-[#C62828]"
+          >
+            <ArrowDownUp size={16} />
+            {sortOrder === 'newest' ? 'Newest first' : 'Oldest first'}
+          </button>
         </div>
 
         {(query || statusFilter !== 'All statuses' || departmentFilter !== 'All departments' || subcategoryFilter !== 'All subcategories' || priorityFilter !== 'All priorities' || dateFilter) && (
