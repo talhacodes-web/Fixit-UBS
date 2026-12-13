@@ -74,7 +74,7 @@ function NavigationLinks({ onNavigate }) {
   )
 }
 
-function Sidebar({ mobile = false, onClose, onLogoutRequest }) {
+function Sidebar({ mobile = false, onClose }) {
   const { unreadCount } = useNotifications()
 
   return (
@@ -127,23 +127,12 @@ function Sidebar({ mobile = false, onClose, onLogoutRequest }) {
             Need assistance with complaint handling or portal guidance?
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={onLogoutRequest}
-          className="flex w-full items-center justify-between rounded-xl border border-white/30 px-3 py-2.5 text-left text-sm font-medium text-white transition-colors hover:bg-white hover:text-[#C62828]"
-        >
-          <span className="inline-flex items-center gap-2">
-            <LogOut size={16} />
-            Logout
-          </span>
-        </button>
       </div>
     </aside>
   )
 }
 
-function TopBar({ onOpenMenu }) {
+function TopBar({ onOpenMenu, onLogoutRequest }) {
   const { unreadCount } = useNotifications()
   const { currentUser } = useAuth()
 
@@ -185,6 +174,14 @@ function TopBar({ onOpenMenu }) {
               <p className="text-xs text-white/80">Admin</p>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={onLogoutRequest}
+            className="ml-3 rounded-xl p-2 text-white hover:bg-white hover:text-[#C62828]"
+            aria-label="Log out"
+          >
+            <LogOut size={18} />
+          </button>
         </div>
       </div>
     </header>
@@ -205,7 +202,7 @@ export default function AdminLayout() {
   return (
     <div className="min-h-screen bg-[#F9FAFB]">
       <div className="flex min-h-screen">
-        <Sidebar onLogoutRequest={() => setLogoutDialogOpen(true)} />
+        <Sidebar />
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-40 lg:hidden">
             <button
@@ -218,14 +215,16 @@ export default function AdminLayout() {
               <Sidebar
                 mobile
                 onClose={() => setMobileMenuOpen(false)}
-                onLogoutRequest={() => setLogoutDialogOpen(true)}
               />
             </div>
           </div>
         )}
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <TopBar onOpenMenu={() => setMobileMenuOpen(true)} />
+          <TopBar
+            onOpenMenu={() => setMobileMenuOpen(true)}
+            onLogoutRequest={() => setLogoutDialogOpen(true)}
+          />
           <main className="flex-1 p-5 lg:p-8">
             <div className="mx-auto max-w-7xl">
               <Outlet />
