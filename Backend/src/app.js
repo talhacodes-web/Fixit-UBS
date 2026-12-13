@@ -19,10 +19,16 @@ app.disable('x-powered-by')
 app.use(helmet())
 app.use(
   cors({
-    credentials: true,
     origin(origin, callback) {
-      callback(null, !origin || clientOrigins.includes(origin))
+      if (!origin || clientOrigins.includes(origin)) {
+        return callback(null, true)
+      }
+
+      return callback(new Error('Not allowed by CORS'))
     },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   }),
 )
 if (process.env.VERCEL) {
