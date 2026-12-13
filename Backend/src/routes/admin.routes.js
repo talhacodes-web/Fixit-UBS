@@ -178,12 +178,17 @@ router.post(
     .custom(isAuthorizedStudentEmail)
     .withMessage('Use an authorized UVAS student email address.'),
   body('role').isIn(['Student', 'Supervisor', 'Staff Member']),
+  body('studentId')
+    .if((_, { req }) => req.body.role === 'Student')
+    .isString()
+    .trim()
+    .isLength({ min: 1, max: 50 }),
   body('departmentId')
     .if((_, { req }) => req.body.role !== 'Student')
     .isMongoId(),
   validatePassword('password'),
   body().custom((_, { req }) =>
-    validateBodyFields(req, ['name', 'email', 'role', 'departmentId', 'password']),
+    validateBodyFields(req, ['name', 'email', 'role', 'studentId', 'departmentId', 'password']),
   ),
   validateRequest,
   createAccountEndpoint,

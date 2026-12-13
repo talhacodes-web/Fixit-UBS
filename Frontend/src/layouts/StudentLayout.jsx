@@ -11,6 +11,7 @@ import {
 import { useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Logo from '../components/Logo'
+import LogoutConfirmationDialog from '../components/LogoutConfirmationDialog'
 import LoadingState from '../components/LoadingState'
 import useAuth from '../hooks/useAuth'
 import useNotifications from '../hooks/useNotifications'
@@ -88,10 +89,9 @@ function Sidebar({ mobile = false, onClose }) {
   )
 }
 
-function TopBar({ onOpenMenu }) {
+function TopBar({ onOpenMenu, onLogoutRequest }) {
   const { unreadCount } = useNotifications()
-  const { currentUser, logout } = useAuth()
-  const navigate = useNavigate()
+  const { currentUser } = useAuth()
   return (
     <header className="sticky top-0 z-20 border-b border-white/20 bg-[#C62828] text-white">
       <div className="flex h-20 items-center justify-between px-5 lg:px-8">
@@ -137,10 +137,7 @@ function TopBar({ onOpenMenu }) {
           </div>
           <button
             type="button"
-            onClick={() => {
-              logout()
-              navigate('/login')
-            }}
+            onClick={onLogoutRequest}
             className="rounded-xl p-2 text-white hover:bg-white hover:text-[#C62828]"
             aria-label="Log out"
           >
@@ -154,7 +151,9 @@ function TopBar({ onOpenMenu }) {
 
 export default function StudentLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const { currentUser, isLoading } = useAuth()
+  const [logoutDialogOpen, setLogoutDialogOpen] = useState(false)
+  const { currentUser, isLoading, logout } = useAuth()
+  const navigate = useNavigate()
 
   if (isLoading) return <LoadingState />
   if (currentUser?.role !== 'Student') {
@@ -182,7 +181,10 @@ export default function StudentLayout() {
           </div>
         )}
         <div className="flex min-w-0 flex-1 flex-col">
-          <TopBar onOpenMenu={() => setMobileMenuOpen(true)} />
+          <TopBar
+            onOpenMenu={() => setMobileMenuOpen(true)}
+            onLogoutRequest={() => setLogoutDialogOpen(true)}
+          />
           <main className="flex-1 p-5 lg:p-8">
             <div className="mx-auto max-w-7xl">
               <Outlet />
@@ -190,6 +192,15 @@ export default function StudentLayout() {
           </main>
         </div>
       </div>
+      {logoutDialogOpen && (
+        <LogoutConfirmationDialog
+          onCancel={() => setLogoutDialogOpen(false)}
+          onConfirm={() => {
+            logout()
+            navigate('/login')
+          }}
+        />
+      )}
     </div>
   )
 }

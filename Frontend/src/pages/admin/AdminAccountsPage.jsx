@@ -18,6 +18,7 @@ export default function AdminAccountsPage() {
     email: '',
     role: ['Student', 'Supervisor'].includes(role) ? role : 'Staff Member',
     departmentId: initialDepartmentId,
+    studentId: '',
     password: '',
     confirmPassword: '',
   }
@@ -86,6 +87,7 @@ export default function AdminAccountsPage() {
         name: form.name,
         email: form.email,
         role: form.role,
+        ...(form.role === 'Student' ? { studentId: form.studentId } : {}),
         ...(form.role !== 'Student' ? { departmentId: form.departmentId } : {}),
         password: form.password,
       }
@@ -272,6 +274,9 @@ export default function AdminAccountsPage() {
               <option>Staff Member</option>
             </select>
           </label>
+          {form.role === 'Student' && (
+            <FormField id="account-student-id" label="Registration number" value={form.studentId} onChange={(event) => setForm({ ...form, studentId: event.target.value })} required maxLength={50} />
+          )}
           {form.role !== 'Student' && (
             <label className="block">
               <span className="mb-2 block text-sm font-semibold text-[#1F2937]">Department</span>

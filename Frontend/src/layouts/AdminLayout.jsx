@@ -16,6 +16,7 @@ import {
 import { useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Logo from '../components/Logo'
+import LogoutConfirmationDialog from '../components/LogoutConfirmationDialog'
 import LoadingState from '../components/LoadingState'
 import useAuth from '../hooks/useAuth'
 import useNotifications from '../hooks/useNotifications'
@@ -73,10 +74,8 @@ function NavigationLinks({ onNavigate }) {
   )
 }
 
-function Sidebar({ mobile = false, onClose }) {
+function Sidebar({ mobile = false, onClose, onLogoutRequest }) {
   const { unreadCount } = useNotifications()
-  const { logout } = useAuth()
-  const navigate = useNavigate()
 
   return (
     <aside
@@ -131,10 +130,7 @@ function Sidebar({ mobile = false, onClose }) {
 
         <button
           type="button"
-          onClick={() => {
-            logout()
-            navigate('/login')
-          }}
+          onClick={onLogoutRequest}
           className="flex w-full items-center justify-between rounded-xl border border-white/30 px-3 py-2.5 text-left text-sm font-medium text-white transition-colors hover:bg-white hover:text-[#C62828]"
         >
           <span className="inline-flex items-center gap-2">
@@ -197,7 +193,9 @@ function TopBar({ onOpenMenu }) {
 
 export default function AdminLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const { currentUser, isLoading } = useAuth()
+  const [logoutDialogOpen, setLogoutDialogOpen] = useState(false)
+  const { currentUser, isLoading, logout } = useAuth()
+  const navigate = useNavigate()
 
   if (isLoading) return <LoadingState />
   if (currentUser?.role !== 'Admin') {
@@ -207,7 +205,7 @@ export default function AdminLayout() {
   return (
     <div className="min-h-screen bg-[#F9FAFB]">
       <div className="flex min-h-screen">
-        <Sidebar />
+        <Sidebar onLogoutRequest={() => setLogoutDialogOpen(true)} />
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-40 lg:hidden">
             <button
@@ -217,7 +215,11 @@ export default function AdminLayout() {
               aria-label="Close navigation menu"
             />
             <div className="relative h-full">
-              <Sidebar mobile onClose={() => setMobileMenuOpen(false)} />
+              <Sidebar
+                mobile
+                onClose={() => setMobileMenuOpen(false)}
+                onLogoutRequest={() => setLogoutDialogOpen(true)}
+              />
             </div>
           </div>
         )}
@@ -231,6 +233,15 @@ export default function AdminLayout() {
           </main>
         </div>
       </div>
+      {logoutDialogOpen && (
+        <LogoutConfirmationDialog
+          onCancel={() => setLogoutDialogOpen(false)}
+          onConfirm={() => {
+            logout()
+            navigate('/login')
+          }}
+        />
+      )}
     </div>
   )
 }

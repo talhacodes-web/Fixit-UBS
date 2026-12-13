@@ -42,12 +42,11 @@ export function AuthProvider({ children }) {
   }, [])
 
   const logout = useCallback(async () => {
+    setCurrentUser(null)
     try {
       await apiRequest('/auth/logout', { method: 'POST' })
     } catch (error) {
       setAuthError(`Logged out locally, but the server could not clear the session: ${error.message}`)
-    } finally {
-      setCurrentUser(null)
     }
   }, [])
 

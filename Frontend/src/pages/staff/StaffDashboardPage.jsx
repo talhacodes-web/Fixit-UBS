@@ -1,41 +1,14 @@
-import { ClipboardList, UserRound } from 'lucide-react'
-import { useState } from 'react'
+import { ClipboardList } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import ActionFeedback from '../../components/ActionFeedback'
 import StatusBadge from '../../components/StatusBadge'
 import LoadingState from '../../components/LoadingState'
-import Button from '../../components/Button'
-import FormField from '../../components/FormField'
-import useActionFeedback from '../../hooks/useActionFeedback'
 import useAuth from '../../hooks/useAuth'
 import useComplaints from '../../hooks/useComplaints'
 
 export default function StaffDashboardPage() {
-  const { currentUser, updateCurrentUser } = useAuth()
+  const { currentUser } = useAuth()
   const { complaints, dashboard, error, isLoading } = useComplaints()
-  const [name, setName] = useState(currentUser.name)
-  const [savingProfile, setSavingProfile] = useState(false)
-  const { clearFeedback, feedbacks, showError, showSuccess } =
-    useActionFeedback()
   const assignedComplaints = complaints
-
-  async function saveProfile(event) {
-    event.preventDefault()
-    clearFeedback('profile')
-    if (!name.trim()) {
-      showError('profile', 'Please enter your name before saving.')
-      return
-    }
-    setSavingProfile(true)
-    try {
-      await updateCurrentUser({ name: name.trim() })
-      showSuccess('profile', 'Profile updated.')
-    } catch (requestError) {
-      showError('profile', requestError.message)
-    } finally {
-      setSavingProfile(false)
-    }
-  }
 
   if (isLoading) return <LoadingState label="Loading your assigned complaints…" />
 
@@ -110,23 +83,6 @@ export default function StaffDashboardPage() {
             <p className="mt-1 text-sm text-[#6B7280]">New complaints for your category will appear here.</p>
           </div>
         )}
-      </section>
-
-      <section className="max-w-2xl rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6">
-        <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-xl bg-[#FFF1F1] text-[#C62828]"><UserRound size={19} /></span>
-          <div>
-            <h2 className="font-bold text-[#1F2937]">Staff Member profile</h2>
-            <p className="text-xs text-[#6B7280]">Update your display name.</p>
-          </div>
-        </div>
-        <form onSubmit={saveProfile} className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="flex-1">
-            <FormField id="staff-name" label="Name" value={name} onChange={(event) => { setName(event.target.value); clearFeedback('profile') }} />
-          </div>
-          <Button type="submit" disabled={savingProfile}>{savingProfile ? 'Saving…' : 'Save profile'}</Button>
-        </form>
-        <ActionFeedback feedback={feedbacks.profile} />
       </section>
     </div>
   )

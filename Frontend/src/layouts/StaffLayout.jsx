@@ -2,6 +2,7 @@ import { Bell, ClipboardList, LayoutDashboard, LogOut, Menu, UserRound, X } from
 import { useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Logo from '../components/Logo'
+import LogoutConfirmationDialog from '../components/LogoutConfirmationDialog'
 import LoadingState from '../components/LoadingState'
 import useAuth from '../hooks/useAuth'
 import useNotifications from '../hooks/useNotifications'
@@ -44,8 +45,7 @@ function NavigationLinks({ onNavigate, supervisor }) {
 }
 
 function Sidebar({ mobile = false, onClose, supervisor }) {
-  const { currentUser, logout } = useAuth()
-  const navigate = useNavigate()
+  const { currentUser } = useAuth()
 
   return (
     <aside className={`flex min-h-screen w-72 flex-col border-r border-white/20 bg-[#C62828] px-5 py-6 ${mobile ? '' : 'hidden lg:flex'}`}>
@@ -68,22 +68,12 @@ function Sidebar({ mobile = false, onClose, supervisor }) {
             ? 'Manage complaints and Staff Members for your team.'
             : 'Only complaints assigned to your account are shown.'}
         </p>
-        <button
-          type="button"
-          onClick={() => {
-            logout()
-            navigate('/login')
-          }}
-          className="mt-4 inline-flex items-center gap-2 rounded-md text-sm font-semibold text-white hover:bg-white hover:text-[#C62828]"
-        >
-          <LogOut size={16} /> Log out
-        </button>
       </div>
     </aside>
   )
 }
 
-function TopBar({ onOpenMenu }) {
+function TopBar({ onOpenMenu, onLogoutRequest }) {
   const { currentUser } = useAuth()
   const { unreadCount } = useNotifications()
 
@@ -108,6 +98,14 @@ function TopBar({ onOpenMenu }) {
             <p className="text-xs text-white/80">{currentUser?.role}</p>
           </div>
         </div>
+        <button
+          type="button"
+          onClick={onLogoutRequest}
+          className="ml-3 rounded-xl p-2 text-white hover:bg-white hover:text-[#C62828]"
+          aria-label="Log out"
+        >
+          <LogOut size={18} />
+        </button>
       </div>
     </header>
   )
@@ -115,7 +113,9 @@ function TopBar({ onOpenMenu }) {
 
 function TeamLayout({ supervisor = false }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const { currentUser, isLoading } = useAuth()
+  const [logoutDialogOpen, setLogoutDialogOpen] = useState(false)
+  const { currentUser, isLoading, logout } = useAuth()
+  const navigate = useNavigate()
 
   if (isLoading) return <LoadingState />
   const requiredRole = supervisor ? 'Supervisor' : 'Staff Member'
@@ -138,12 +138,24 @@ function TeamLayout({ supervisor = false }) {
           </div>
         )}
         <div className="flex min-w-0 flex-1 flex-col">
-          <TopBar onOpenMenu={() => setMobileMenuOpen(true)} />
+          <TopBar
+            onOpenMenu={() => setMobileMenuOpen(true)}
+            onLogoutRequest={() => setLogoutDialogOpen(true)}
+          />
           <main className="flex-1 p-5 lg:p-8">
             <div className="mx-auto max-w-7xl"><Outlet /></div>
           </main>
         </div>
       </div>
+      {logoutDialogOpen && (
+        <LogoutConfirmationDialog
+          onCancel={() => setLogoutDialogOpen(false)}
+          onConfirm={() => {
+            logout()
+            navigate('/login')
+          }}
+        />
+      )}
     </div>
   )
 }

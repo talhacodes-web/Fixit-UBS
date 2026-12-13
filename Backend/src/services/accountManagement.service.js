@@ -184,6 +184,13 @@ async function createManagedAccount(input) {
     isActive: true,
     mustChangePassword: false,
   }
+  if (input.role === 'Student') {
+    const studentId = typeof input.studentId === 'string' ? input.studentId.trim() : ''
+    if (!studentId || studentId.length > 50) {
+      throw createHttpError(400, 'A registration number is required for Students.')
+    }
+    accountData.studentId = studentId
+  }
   let department
   let supervisorId
   if (input.role !== 'Student') {

@@ -97,7 +97,7 @@ test('Admin complaint assignment endpoints are unavailable', async () => {
   }
 })
 
-test('Admin can create a Student account without a department', async () => {
+test('Admin can create a Student account with a registration number and without a department', async () => {
   const adminId = new mongoose.Types.ObjectId()
   const originalFindById = User.findById
   const originalSave = User.prototype.save
@@ -129,6 +129,7 @@ test('Admin can create a Student account without a department', async () => {
         name: 'Student Example',
         email: '2024-cs-123@uvas.edu.pk',
         role: 'Student',
+        studentId: '2024-CS-123',
         password: 'Student-password-123!',
       }),
     })
@@ -136,8 +137,24 @@ test('Admin can create a Student account without a department', async () => {
     const { data } = await response.json()
     assert.equal(data.account.name, 'Student Example')
     assert.equal(data.account.role, 'Student')
+    assert.equal(data.account.studentId, '2024-CS-123')
     assert.equal(data.account.department, undefined)
     assert.equal(data.account.password, undefined)
+
+    const missingRegistrationNumber = await fetch(`${baseUrl}/api/admin/accounts`, {
+      method: 'POST',
+      headers: {
+        cookie: `${AUTH_COOKIE_NAME}=${token}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        name: 'Student Example',
+        email: '2024-cs-124@uvas.edu.pk',
+        role: 'Student',
+        password: 'Student-password-123!',
+      }),
+    })
+    assert.equal(missingRegistrationNumber.status, 400)
   } finally {
     User.findById = originalFindById
     User.prototype.save = originalSave
